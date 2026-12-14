@@ -75,6 +75,9 @@
           "image_uri": {
             "type": "string"
           },
+          "video_uri": {
+            "type": "string"
+          },
           "video_url": {
             "type": "string"
           },

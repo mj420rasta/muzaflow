@@ -1,0 +1,159 @@
+import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2, Sparkles } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { composeSong, createSong } from "@/lib/studio-fns";
+import SourcePicker from "@/components/studio/SourcePicker";
+import SongOptions, { voiceNoteFor } from "@/components/studio/SongOptions";
+import GenerationOverlay from "@/components/studio/GenerationOverlay";
+
+export const Route = createFileRoute("/_authed/muzyka/nowy")({
+  validateSearch: (search) => ({
+    zrodlo: typeof search.zrodlo === "string" ? search.zrodlo : undefined,
+  }),
+  head: () => ({ meta: [{ title: "Nowy utwór — Studio Głos" }] }),
+  component: SongStudioPage,
+});
+
+const MODES = ["opis", "tekst", "zdjecie", "zanuc"];
+
+function SongStudioPage() {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const [form, setForm] = useState(() => ({
+    sourceType: MODES.includes(search.zrodlo) ? search.zrodlo : "opis",
+    brief: "",
+    ownLyrics: "",
+    imageUri: "",
+    humUri: "",
+    language: "pl",
+    genre: "Rap i hip-hop",
+    mood: "Energetyczny",
+    theme: "",
+    durationSeconds: 60,
+    instrumental: false,
+    voiceId: "river",
+  }));
+  const [phase, setPhase] = useState("idle");
+  const [error, setError] = useState("");
+
+  const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
+
+  const { data: profiles = [] } = useQuery({
+    queryKey: ["voice-profiles"],
+    queryFn: async () => {
+      const page = await base44.entities.VoiceProfile.list({ sort: "-created_date", limit: 50 });
+      return page.items || [];
+    },
+  });
+
+  const missing =
+    form.sourceType === "opis"
+      ? form.brief.trim().length < 5
+      : form.sourceType === "tekst"
+        ? form.ownLyrics.trim().length < 10
+        : form.sourceType === "zdjecie"
+          ? !form.imageUri
+          : !form.humUri;
+
+  const submit = async () => {
+    if (missing || phase !== "idle") return;
+    setError("");
+    setPhase("writing");
+
+    let record;
+    try {
+      record = await createSong({
+        data: {
+          sourceType: form.sourceType,
+          brief: form.brief.trim() || undefined,
+          ownLyrics: form.ownLyrics.trim() || undefined,
+          imageUri: form.imageUri || undefined,
+          humUri: form.humUri || undefined,
+          language: form.language,
+          genre: form.genre,
+          mood: form.mood,
+          theme: form.theme || undefined,
+          durationSeconds: form.durationSeconds,
+          instrumental: form.instrumental,
+          voiceNote: form.instrumental ? undefined : voiceNoteFor(form.voiceId, profiles),
+        },
+      });
+    } catch {
+      setPhase("idle");
+      setError("Nie udało się napisać tekstu. Spróbuj jeszcze raz.");
+      return;
+    }
+
+    setPhase("composing");
+    try {
+      await composeSong({ data: { id: record.id } });
+    } catch {
+      // The song page shows the retry button with the reason.
+    }
+    navigate({ to: "/piosenki/$id", params: { id: record.id } });
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <p className="eyebrow">Studio muzyki</p>
+      <h1 className="display-title mt-4 text-4xl sm:text-5xl">Nowy utwór</h1>
+      <p className="mt-3 max-w-xl text-sm text-muted-foreground">
+        Wybierz punkt startu, ustaw brzmienie i pozwól nam napisać tekst oraz skomponować muzykę.
+        Wszystko możesz potem poprawić.
+      </p>
+
+      <div className="mt-8 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="flex flex-col gap-4">
+          <SourcePicker form={form} set={set} />
+
+          <div className="panel p-6 sm:p-8">
+            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <span className="rounded-full border border-border/70 px-3 py-1">{form.genre}</span>
+              <span className="rounded-full border border-border/70 px-3 py-1">{form.mood}</span>
+              <span className="rounded-full border border-border/70 px-3 py-1">
+                {form.durationSeconds >= 60
+                  ? `${Math.round(form.durationSeconds / 60)} min`
+                  : `${form.durationSeconds} s`}
+              </span>
+              <span className="rounded-full border border-border/70 px-3 py-1">
+                {form.instrumental ? "instrumental" : "z wokalem"}
+              </span>
+              {form.theme ? (
+                <span className="rounded-full border border-border/70 px-3 py-1">{form.theme}</span>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              onClick={submit}
+              disabled={missing || phase !== "idle"}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+            >
+              {phase === "idle" ? <Sparkles className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
+              Napisz tekst i muzykę
+            </button>
+
+            {missing ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Uzupełnij pole powyżej, żeby zacząć — wystarczy jedno zdanie.
+              </p>
+            ) : (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Utwór trafi do projektów. Możesz go wtedy wydać albo zrobić do niego teledysk.
+              </p>
+            )}
+            {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+          </div>
+        </div>
+
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          <SongOptions form={form} set={set} profiles={profiles} />
+        </div>
+      </div>
+
+      <GenerationOverlay phase={phase} />
+    </div>
+  );
+}

@@ -1,0 +1,118 @@
+import { useState } from "react";
+import { Loader2, Plus } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import AudioCapture from "@/components/studio/AudioCapture";
+
+const GENDERS = ["neutralny", "żeński", "męski"];
+
+export default function VoiceForm({ onCreated }) {
+  const [form, setForm] = useState({ name: "", gender: "neutralny", tags: "", description: "", sampleUri: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (form.name.trim().length < 2) return;
+    setBusy(true);
+    setError("");
+    try {
+      await base44.entities.VoiceProfile.create({
+        name: form.name.trim(),
+        kind: form.sampleUri ? "recorded" : "custom",
+        gender: form.gender,
+        tags: form.tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean)
+          .slice(0, 8),
+        description: form.description.trim(),
+        sample_uri: form.sampleUri || "",
+      });
+      setForm({ name: "", gender: "neutralny", tags: "", description: "", sampleUri: "" });
+      onCreated();
+    } catch {
+      setError("Nie udało się zapisać głosu. Spróbuj ponownie.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="panel flex flex-col gap-4 p-6">
+      <div>
+        <h2 className="display-title text-2xl">Stwórz własny głos</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Opisz barwę swojego głosu — na tej podstawie powstanie wokal w Twoich utworach. Możesz też
+          dołączyć próbkę nagrania, żeby zachować ją w profilu.
+        </p>
+      </div>
+
+      <label className="flex flex-col gap-2">
+        <span className="text-sm">Nazwa głosu</span>
+        <input
+          value={form.name}
+          onChange={(event) => set({ name: event.target.value })}
+          placeholder="np. Mój głos — ciepły baryton"
+          className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-primary/60"
+        />
+      </label>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="flex flex-col gap-2">
+          <span className="text-sm">Barwa</span>
+          <select
+            value={form.gender}
+            onChange={(event) => set({ gender: event.target.value })}
+            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary/60"
+          >
+            {GENDERS.map((gender) => (
+              <option key={gender} value={gender}>
+                {gender}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-2">
+          <span className="text-sm">Cechy (po przecinku)</span>
+          <input
+            value={form.tags}
+            onChange={(event) => set({ tags: event.target.value })}
+            placeholder="ciepły, chrypka, spokojny"
+            className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-primary/60"
+          />
+        </label>
+      </div>
+
+      <label className="flex flex-col gap-2">
+        <span className="text-sm">Opis głosu</span>
+        <textarea
+          value={form.description}
+          onChange={(event) => set({ description: event.target.value })}
+          rows={3}
+          placeholder="np. niski, lekko zachrypnięty głos, spokojna dykcja, dużo powietrza w refrenie"
+          className="w-full resize-none rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-primary/60"
+        />
+      </label>
+
+      <div>
+        <span className="text-sm">Próbka głosu (opcjonalnie)</span>
+        <div className="mt-2">
+          <AudioCapture uri={form.sampleUri} onChange={(uri) => set({ sampleUri: uri })} />
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={busy || form.name.trim().length < 2}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+        Zapisz głos
+      </button>
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+    </form>
+  );
+}
