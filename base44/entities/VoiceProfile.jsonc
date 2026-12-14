@@ -1,0 +1,97 @@
+{
+  "type": "object",
+  "name": "VoiceProfile",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nazwa g\u0142osu"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "custom",
+        "recorded"
+      ],
+      "enumColors": [
+        "purple",
+        "pink"
+      ],
+      "default": "custom",
+      "description": "W\u0142asny opis albo profil z nagraniem"
+    },
+    "gender": {
+      "type": "string",
+      "enum": [
+        "\u017ce\u0144ski",
+        "m\u0119ski",
+        "neutralny"
+      ],
+      "enumColors": [
+        "pink",
+        "blue",
+        "gray"
+      ],
+      "default": "neutralny",
+      "description": "Barwa g\u0142osu"
+    },
+    "tags": {
+      "type": "array",
+      "description": "Cechy barwy, np. ciep\u0142y, chrypka, wysoki",
+      "items": {
+        "type": "string"
+      }
+    },
+    "description": {
+      "type": "string",
+      "description": "Opis g\u0142osu u\u017cywany w promptcie muzyki"
+    },
+    "sample_uri": {
+      "type": "string",
+      "description": "Prywatna pr\u00f3bka nagrania g\u0142osu"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

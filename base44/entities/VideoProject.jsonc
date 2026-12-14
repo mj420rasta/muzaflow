@@ -1,0 +1,145 @@
+{
+  "type": "object",
+  "name": "VideoProject",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Tytu\u0142 teledysku"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "generating",
+        "ready",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red"
+      ],
+      "default": "draft",
+      "description": "Stan projektu teledysku"
+    },
+    "template_id": {
+      "type": "string",
+      "description": "Identyfikator wybranego schematu teledysku"
+    },
+    "aspect_ratio": {
+      "type": "string",
+      "enum": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "21:9"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "green"
+      ],
+      "default": "16:9",
+      "description": "Format obrazu"
+    },
+    "audio_url": {
+      "type": "string",
+      "description": "\u015acie\u017cka d\u017awi\u0119kowa teledysku"
+    },
+    "song_project_id": {
+      "type": "string",
+      "description": "Utw\u00f3r, do kt\u00f3rego powstaje teledysk"
+    },
+    "scene_seconds": {
+      "type": "number",
+      "default": 5,
+      "description": "D\u0142ugo\u015b\u0107 jednej sceny w sekundach"
+    },
+    "scenes": {
+      "type": "array",
+      "description": "Lista scen teledysku",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "image_uri": {
+            "type": "string"
+          },
+          "video_url": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "error_message": {
+      "type": "string",
+      "description": "Komunikat ostatniego b\u0142\u0119du"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

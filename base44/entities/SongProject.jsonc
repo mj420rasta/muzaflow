@@ -1,0 +1,152 @@
+{
+  "type": "object",
+  "name": "SongProject",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Tytu\u0142 utworu"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "writing",
+        "composing",
+        "ready",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "draft",
+      "description": "Etap tworzenia utworu"
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "opis",
+        "tekst",
+        "zdjecie",
+        "zanuc"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "pink",
+        "yellow"
+      ],
+      "description": "Punkt startu utworu"
+    },
+    "brief": {
+      "type": "string",
+      "description": "Opis pomys\u0142u podany przez u\u017cytkownika"
+    },
+    "own_lyrics": {
+      "type": "string",
+      "description": "Tekst dostarczony przez u\u017cytkownika"
+    },
+    "source_image_uri": {
+      "type": "string",
+      "description": "Prywatny plik zdj\u0119cia inspiruj\u0105cego utw\u00f3r"
+    },
+    "source_audio_uri": {
+      "type": "string",
+      "description": "Prywatny plik nucenia lub nagrania"
+    },
+    "language": {
+      "type": "string",
+      "default": "pl",
+      "description": "Kod j\u0119zyka tekstu i wokalu"
+    },
+    "genre": {
+      "type": "string",
+      "description": "Gatunek muzyczny"
+    },
+    "mood": {
+      "type": "string",
+      "description": "Nastr\u00f3j utworu"
+    },
+    "duration_seconds": {
+      "type": "number",
+      "default": 60,
+      "description": "D\u0142ugo\u015b\u0107 utworu w sekundach"
+    },
+    "instrumental": {
+      "type": "boolean",
+      "default": false,
+      "description": "Czy utw\u00f3r ma by\u0107 bez wokalu"
+    },
+    "lyrics": {
+      "type": "string",
+      "description": "Finalny tekst z tagami sekcji"
+    },
+    "style": {
+      "type": "string",
+      "description": "Opis brzmienia u\u017cyty w generatorze muzyki"
+    },
+    "audio_url": {
+      "type": "string",
+      "description": "Adres gotowego pliku audio"
+    },
+    "voice_profile_id": {
+      "type": "string",
+      "description": "Identyfikator profilu g\u0142osu"
+    },
+    "voice_note": {
+      "type": "string",
+      "description": "Opis barwy wokalu u\u017cyty w promptcie"
+    },
+    "error_message": {
+      "type": "string",
+      "description": "Komunikat ostatniego b\u0142\u0119du generowania"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
