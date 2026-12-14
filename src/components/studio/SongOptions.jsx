@@ -19,7 +19,7 @@ export const voiceNoteFor = (voiceId, profiles) => {
     .slice(0, 280);
 };
 
-export default function SongOptions({ form, set, profiles = [] }) {
+export default function SongOptions({ form, set, profiles = [], maxDuration = 180 }) {
   return (
     <section className="panel flex flex-col gap-7 p-6 sm:p-8">
       <div className="flex items-baseline justify-between gap-4">
@@ -83,21 +83,29 @@ export default function SongOptions({ form, set, profiles = [] }) {
       <div>
         <p className="eyebrow">Długość</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {DURATIONS.map((duration) => (
-            <button
-              key={duration.value}
-              type="button"
-              onClick={() => set({ durationSeconds: duration.value })}
-              className={
-                form.durationSeconds === duration.value
-                  ? "rounded-xl border border-primary/60 bg-primary/10 px-3 py-2.5 text-left"
-                  : "rounded-xl border border-border/70 px-3 py-2.5 text-left text-muted-foreground hover:border-foreground/30"
-              }
-            >
-              <span className="block text-sm font-medium text-foreground">{duration.label}</span>
-              <span className="text-[11px] text-muted-foreground">{duration.hint}</span>
-            </button>
-          ))}
+          {DURATIONS.map((duration) => {
+            const locked = duration.value > maxDuration;
+            return (
+              <button
+                key={duration.value}
+                type="button"
+                disabled={locked}
+                onClick={() => set({ durationSeconds: duration.value })}
+                className={
+                  locked
+                    ? "rounded-xl border border-border/40 px-3 py-2.5 text-left opacity-50"
+                    : form.durationSeconds === duration.value
+                      ? "rounded-xl border border-primary/60 bg-primary/10 px-3 py-2.5 text-left"
+                      : "rounded-xl border border-border/70 px-3 py-2.5 text-left text-muted-foreground hover:border-foreground/30"
+                }
+              >
+                <span className="block text-sm font-medium text-foreground">{duration.label}</span>
+                <span className="text-[11px] text-muted-foreground">
+                  {locked ? "W planach płatnych" : duration.hint}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

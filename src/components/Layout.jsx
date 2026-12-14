@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { AudioLines, Film, FolderOpen, Mic2, Sparkles } from "lucide-react";
+import { AudioLines, Coins, Film, FolderOpen, Mic2, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { useMyPlan } from "@/hooks/useMyPlan";
 import { cn } from "@/lib/utils";
 import Waveform from "@/components/studio/Waveform";
 
@@ -10,11 +11,13 @@ const NAV = [
   { to: "/wideo/nowy", label: "Teledyski", icon: Film },
   { to: "/glosy", label: "Głosy", icon: Mic2 },
   { to: "/projekty", label: "Projekty", icon: FolderOpen },
+  { to: "/cennik", label: "Cennik", icon: Coins, desktopOnly: true },
 ];
 
 export default function Layout({ children }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user, isAuthenticated, isLoadingAuth, logout, navigateToLogin } = useAuth();
+  const { data: plan } = useMyPlan();
 
   const isActive = (to) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
 
@@ -50,6 +53,15 @@ export default function Layout({ children }) {
           </nav>
 
           <div className="flex items-center gap-3">
+            {isAuthenticated ? (
+              <Link
+                to="/cennik"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground"
+              >
+                <Coins className="h-3.5 w-3.5 text-primary" />
+                {plan?.planName || "Plan"}
+              </Link>
+            ) : null}
             {isLoadingAuth ? (
               <span className="h-8 w-24 animate-pulse rounded-full bg-secondary" />
             ) : isAuthenticated ? (
@@ -89,7 +101,7 @@ export default function Layout({ children }) {
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur-xl md:hidden">
         <div className="flex items-stretch justify-around px-2 py-2">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {NAV.filter((item) => !item.desktopOnly).map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}

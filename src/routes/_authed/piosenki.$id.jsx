@@ -5,6 +5,7 @@ import { ArrowLeft, Download, Film, Loader2, RefreshCw, Trash2 } from "lucide-re
 import { base44 } from "@/api/base44Client";
 import { composeSong, deleteProject, updateSong } from "@/lib/studio-fns";
 import { LANGUAGES } from "@/lib/studio-data";
+import { useMyPlan } from "@/hooks/useMyPlan";
 
 export const Route = createFileRoute("/_authed/piosenki/$id")({
   head: () => ({ meta: [{ title: "Utwór — Studio Głos" }] }),
@@ -25,12 +26,15 @@ function SongPage() {
   const [lyrics, setLyrics] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const { data: plan } = useMyPlan();
 
   useEffect(() => {
     if (!song) return;
     setTitle(song.title || "");
     setLyrics(song.lyrics || "");
   }, [song?.id, song?.updated_date]);
+
+  const regenerateLocked = !!plan && !plan.canRegenerate && !!song?.audio_url;
 
   const save = async () => {
     setBusy("save");
@@ -47,6 +51,10 @@ function SongPage() {
   };
 
   const regenerate = async () => {
+    if (regenerateLocked) {
+      setMessage("Nowe wersje utworu są dostępne w planach płatnych.");
+      return;
+    }
     setBusy("compose");
     setMessage("");
     try {
@@ -206,12 +214,21 @@ function SongPage() {
               <button
                 type="button"
                 onClick={regenerate}
-                disabled={!!busy}
+                disabled={!!busy || regenerateLocked}
                 className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-4 py-3 text-left text-sm transition-colors hover:border-primary/60 disabled:opacity-50"
               >
                 {composing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                 {song.audio_url ? "Wygeneruj nową wersję" : "Wygeneruj muzykę"}
               </button>
+
+              {regenerateLocked ? (
+                <p className="px-1 text-xs text-muted-foreground">
+                  Nowe wersje utworu są dostępne w planach płatnych.{" "}
+                  <Link to="/cennik" className="text-primary">
+                    Cennik
+                  </Link>
+                </p>
+              ) : null}
 
               <button
                 type="button"

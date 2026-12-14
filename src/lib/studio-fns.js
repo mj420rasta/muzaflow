@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { loadAccount, planFor } from "@/lib/plan.server";
 import {
   LYRICS_SCHEMA,
   buildScenePrompt,
@@ -64,6 +65,10 @@ export const createSong = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const base44 = context.getBase44();
     const service = base44.asServiceRole;
+    const account = await loadAccount(base44, context.user);
+    const limits = planFor(context.user, account);
+    if (!limits.canCreateSong) throw new Error("LIMIT_UTWOROW");
+    const durationSeconds = Math.min(data.durationSeconds, limits.maxDuration);
 
     let transcript = "";
     if (data.humUri) {
@@ -76,7 +81,7 @@ export const createSong = createServerFn({ method: "POST" })
       response_json_schema: LYRICS_SCHEMA,
     });
 
-    return base44.entities.SongProject.create({
+    const song = await base44.entities.SongProject.create({
       title: draft?.title || "Nowy utwór",
       status: "draft",
       source_type: data.sourceType,
@@ -87,12 +92,14 @@ export const createSong = createServerFn({ method: "POST" })
       language: data.language,
       genre: data.genre,
       mood: data.mood,
-      duration_seconds: data.durationSeconds,
+      duration_seconds: durationSeconds,
       instrumental: data.instrumental,
       lyrics: draft?.lyrics || "",
       style: draft?.style || "",
       voice_note: data.voiceNote || "",
     });
+    await service.entities.Account.update(account.id, { songs_used: (account.songs_used || 0) + 1 });
+    return song;
   });
 
 export const composeSong = createServerFn({ method: "POST" })
@@ -101,6 +108,10 @@ export const composeSong = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const base44 = context.getBase44();
     const song = await base44.entities.SongProject.get(data.id);
+    const account = await loadAccount(base44, context.user);
+    if (!planFor(context.user, account).canRegenerate && song.audio_url) {
+      throw new Error("REGENERACJA_PLATNA");
+    }
     await base44.entities.SongProject.update(data.id, { status: "composing", error_message: "" });
 
     try {
@@ -208,6 +219,10 @@ export const generateScene = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const base44 = context.getBase44();
+    const account = await loadAccount(base44, context.user);
+    const limits = planFor(context.user, account);
+    if (!limits.canGenerateVideo) throw new Error("TELEDYSKI_ZA_MONETY");
+
     const project = await base44.entities.VideoProject.get(data.id);
     const scenes = project.scenes || [];
     const index = scenes.findIndex((scene) => scene.id === data.sceneId);
@@ -237,6 +252,12 @@ export const generateScene = createServerFn({ method: "POST" })
       error: "",
       video_url: "",
     };
+
+    if (!limits.isAdmin) {
+      await base44.asServiceRole.entities.Account.update(account.id, {
+        coins: Math.max((account.coins || 0) - 1, 0),
+      });
+    }
 
     return base44.entities.VideoProject.update(data.id, { scenes: nextScenes, status: "generating" });
   });

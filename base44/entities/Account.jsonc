@@ -1,0 +1,62 @@
+{
+  "type": "object",
+  "name": "Account",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "Identyfikator u\u017cytkownika, do kt\u00f3rego nale\u017cy konto"
+    },
+    "plan": {
+      "type": "string",
+      "enum": [
+        "free",
+        "studio",
+        "pro",
+        "label"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "yellow"
+      ],
+      "default": "free",
+      "description": "Aktywny plan"
+    },
+    "coins": {
+      "type": "number",
+      "default": 0,
+      "description": "Monety na generowanie scen teledysk\u00f3w"
+    },
+    "songs_used": {
+      "type": "number",
+      "default": 0,
+      "description": "Liczba wykorzystanych utwor\u00f3w"
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

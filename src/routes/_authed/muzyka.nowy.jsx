@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { composeSong, createSong } from "@/lib/studio-fns";
+import { useMyPlan } from "@/hooks/useMyPlan";
 import SourcePicker from "@/components/studio/SourcePicker";
 import SongOptions, { voiceNoteFor } from "@/components/studio/SongOptions";
 import GenerationOverlay from "@/components/studio/GenerationOverlay";
+import PlanLimitCard from "@/components/plan/PlanLimitCard";
 
 export const Route = createFileRoute("/_authed/muzyka/nowy")({
   validateSearch: (search) => ({
@@ -37,6 +39,9 @@ function SongStudioPage() {
   }));
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
+  const { data: plan } = useMyPlan();
+  const maxDuration = plan ? plan.maxDuration : 180;
+  const blocked = !!plan && !plan.canCreateSong;
 
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -58,7 +63,7 @@ function SongStudioPage() {
           : !form.humUri;
 
   const submit = async () => {
-    if (missing || phase !== "idle") return;
+    if (missing || phase !== "idle" || blocked) return;
     setError("");
     setPhase("writing");
 
@@ -75,14 +80,18 @@ function SongStudioPage() {
           genre: form.genre,
           mood: form.mood,
           theme: form.theme || undefined,
-          durationSeconds: form.durationSeconds,
+          durationSeconds: Math.min(form.durationSeconds, maxDuration),
           instrumental: form.instrumental,
           voiceNote: form.instrumental ? undefined : voiceNoteFor(form.voiceId, profiles),
         },
       });
     } catch {
       setPhase("idle");
-      setError("Nie udało się napisać tekstu. Spróbuj jeszcze raz.");
+      setError(
+        blocked
+          ? "Darmowe konto pozwala na jeden utwór. Wybierz plan w cenniku, żeby tworzyć dalej."
+          : "Nie udało się napisać tekstu. Spróbuj jeszcze raz.",
+      );
       return;
     }
 
@@ -103,6 +112,23 @@ function SongStudioPage() {
         Wybierz punkt startu, ustaw brzmienie i pozwól nam napisać tekst oraz skomponować muzykę.
         Wszystko możesz potem poprawić.
       </p>
+
+      <PlanLimitCard plan={plan} className="mt-6" />
+
+      {blocked ? (
+        <div className="mt-4 rounded-[var(--radius)] border border-primary/40 bg-primary/5 px-5 py-4">
+          <p className="text-sm font-medium">Wykorzystałeś darmowy utwór</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Darmowe konto pozwala na jeden utwór. W planach dostajesz kolejne utwory i dłuższe kompozycje.
+          </p>
+          <Link
+            to="/cennik"
+            className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+          >
+            Zobacz plany
+          </Link>
+        </div>
+      ) : null}
 
       <div className="mt-8 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
         <div className="flex flex-col gap-4">
@@ -128,7 +154,7 @@ function SongStudioPage() {
             <button
               type="button"
               onClick={submit}
-              disabled={missing || phase !== "idle"}
+              disabled={missing || phase !== "idle" || blocked}
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               {phase === "idle" ? <Sparkles className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
@@ -149,7 +175,7 @@ function SongStudioPage() {
         </div>
 
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <SongOptions form={form} set={set} profiles={profiles} />
+          <SongOptions form={form} set={set} profiles={profiles} maxDuration={maxDuration} />
         </div>
       </div>
 

@@ -8,7 +8,7 @@ import LanguageStrip from "@/components/studio/LanguageStrip";
 import ExampleProjects from "@/components/studio/ExampleProjects";
 import ReleaseBand from "@/components/studio/ReleaseBand";
 
-export const Route = createFileRoute("/_site/")({
+export const Route = createFileRoute("/_authed/")({
   head: () => ({
     meta: [
       { title: "Studio Głos — piosenki i teledyski z AI" },

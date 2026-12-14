@@ -7,6 +7,7 @@ import { checkScene, deleteProject, generateScene, updateVideoProject } from "@/
 import { VIDEO_TEMPLATES } from "@/lib/studio-data";
 import SceneCard from "@/components/video/SceneCard";
 import VideoUpload from "@/components/video/VideoUpload";
+import { useMyPlan } from "@/hooks/useMyPlan";
 
 export const Route = createFileRoute("/_authed/teledyski/$id")({
   head: () => ({ meta: [{ title: "Teledysk — Studio Głos" }] }),
@@ -22,6 +23,8 @@ function VideoPage() {
   });
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const { data: plan } = useMyPlan();
+  const videoLocked = !!plan && !plan.canGenerateVideo;
 
   useEffect(() => {
     if (project) setTitle(project.title || "");
@@ -64,6 +67,7 @@ function VideoPage() {
   const removeScene = (sceneId) => saveScenes(scenes.filter((scene) => scene.id !== sceneId));
 
   const generate = async ({ sceneId, description, imageUri }) => {
+    if (videoLocked) return;
     setBusy(true);
     try {
       await generateScene({
@@ -142,6 +146,22 @@ function VideoPage() {
         )}
       </section>
 
+      {videoLocked ? (
+        <div className="mt-4 rounded-[var(--radius)] border border-primary/40 bg-primary/5 px-5 py-4">
+          <p className="text-sm font-medium">Teledyski generujemy za monety</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Jedna moneta to jedna scena, czyli 5 sekund obrazu. Możesz już teraz rozplanować sceny i wgrać
+            własne nagrania — generowanie włączysz po zakupie monet.
+          </p>
+          <Link
+            to="/cennik"
+            className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+          >
+            Zobacz pakiety monet
+          </Link>
+        </div>
+      ) : null}
+
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="display-title text-2xl">Sceny</h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -164,6 +184,7 @@ function VideoPage() {
               scene={scene}
               index={index}
               busy={busy}
+              locked={videoLocked}
               onGenerate={generate}
               onDelete={() => removeScene(scene.id)}
             />

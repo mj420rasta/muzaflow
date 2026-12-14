@@ -11,7 +11,7 @@ const STATUS = {
   failed: "Nie udało się",
 };
 
-export default function SceneCard({ scene, index, onGenerate, onDelete, busy }) {
+export default function SceneCard({ scene, index, onGenerate, onDelete, busy, locked = false }) {
   const [description, setDescription] = useState(scene.description || "");
   const [imageUri, setImageUri] = useState(scene.image_uri || "");
   const uploaded = useSignedUrl(scene.video_uri);
@@ -60,7 +60,7 @@ export default function SceneCard({ scene, index, onGenerate, onDelete, busy }) 
             <button
               type="button"
               onClick={() => onGenerate({ sceneId: scene.id, description, imageUri })}
-              disabled={working || busy || description.trim().length < 3}
+              disabled={working || busy || locked || description.trim().length < 3}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {working ? (
@@ -70,7 +70,7 @@ export default function SceneCard({ scene, index, onGenerate, onDelete, busy }) 
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              {scene.video_url ? "Wygeneruj ponownie" : "Wygeneruj scenę"}
+              {locked ? "Wymaga monet" : scene.video_url ? "Wygeneruj ponownie" : "Wygeneruj scenę"}
             </button>
           </div>
         </>
