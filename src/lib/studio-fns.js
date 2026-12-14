@@ -57,7 +57,7 @@ export const createSong = createServerFn({ method: "POST" })
       genre: z.string().max(60),
       mood: z.string().max(60),
       theme: z.string().max(120).optional(),
-      durationSeconds: z.number().min(15).max(180),
+      durationSeconds: z.number().min(15).max(900),
       instrumental: z.boolean(),
       voiceNote: z.string().max(300).optional(),
     }),
@@ -115,7 +115,7 @@ export const composeSong = createServerFn({ method: "POST" })
     await base44.entities.SongProject.update(data.id, { status: "composing", error_message: "" });
 
     try {
-      const client = musicGateway(base44);
+      const client = musicGateway(base44, song.duration_seconds);
       const result = await client.post("/audio/music", {
         body: {
           model: "automatic",
@@ -150,7 +150,7 @@ export const updateSong = createServerFn({ method: "POST" })
       genre: z.string().max(60).optional(),
       mood: z.string().max(60).optional(),
       language: z.string().max(8).optional(),
-      durationSeconds: z.number().min(15).max(180).optional(),
+      durationSeconds: z.number().min(15).max(900).optional(),
       instrumental: z.boolean().optional(),
       voiceNote: z.string().max(300).optional(),
     }),

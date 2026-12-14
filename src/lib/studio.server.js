@@ -7,7 +7,8 @@ const gatewayClient = (base44, timeout) => {
   return new OpenAI({ baseURL, apiKey: token, defaultHeaders: headers, maxRetries: 0, timeout });
 };
 
-export const musicGateway = (base44) => gatewayClient(base44, 300_000);
+export const musicGateway = (base44, seconds = 60) =>
+  gatewayClient(base44, Math.min(Math.max(300_000, seconds * 4_000), 900_000));
 
 export const videoGateway = (base44) => gatewayClient(base44, 120_000).videos;
 

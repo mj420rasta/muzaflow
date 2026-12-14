@@ -46,6 +46,10 @@ export const DURATIONS = [
   { value: 60, label: "1 min", hint: "krótki utwór" },
   { value: 120, label: "2 min", hint: "singiel" },
   { value: 180, label: "3 min", hint: "do wydania" },
+  { value: 210, label: "3,5 min", hint: "pełny utwór" },
+  { value: 300, label: "5 min", hint: "rozbudowany" },
+  { value: 420, label: "7 min", hint: "longplay" },
+  { value: 900, label: "15 min", hint: "projekt" },
 ];
 
 export const MOODS = [

@@ -25,7 +25,7 @@ export const planFor = (user, account) => {
     songLimit,
     songsUsed,
     songsLeft: songLimit === null ? null : Math.max(songLimit - songsUsed, 0),
-    maxDuration: isAdmin ? 180 : tier.maxDuration,
+    maxDuration: isAdmin ? 900 : tier.maxDuration,
     coins,
     canCreateSong: isAdmin || songLimit === null || songsUsed < songLimit,
     canRegenerate: isAdmin || tier.id !== "free",

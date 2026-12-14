@@ -23,10 +23,10 @@ export const PLAN_BY_ID = {
     cadence: "/mies.",
     tagline: "Dla regularnego tworzenia",
     songs: 30,
-    maxDuration: 120,
+    maxDuration: 210,
     features: [
       "30 utworów miesięcznie",
-      "Długość do 2 minut",
+      "Długość do 3,5 minuty",
       "Nowe wersje i poprawki bez limitu",
       "Teledyski za monety",
     ],
@@ -38,10 +38,10 @@ export const PLAN_BY_ID = {
     cadence: "/mies.",
     tagline: "Dla wydających regularnie",
     songs: 100,
-    maxDuration: 180,
+    maxDuration: 420,
     features: [
       "100 utworów miesięcznie",
-      "Długość do 3 minut",
+      "Długość do 7 minut",
       "Nowe wersje i poprawki bez limitu",
       "Teledyski za monety",
     ],
@@ -53,10 +53,10 @@ export const PLAN_BY_ID = {
     cadence: "/mies.",
     tagline: "Bez limitu utworów",
     songs: null,
-    maxDuration: 180,
+    maxDuration: 900,
     features: [
       "Bez limitu utworów",
-      "Długość do 3 minut",
+      "Długość do 15 minut",
       "Nowe wersje i poprawki bez limitu",
       "Teledyski za monety",
     ],
@@ -75,5 +75,8 @@ export const COIN_PACKS = [
 
 export const planLabel = (planId) => PLAN_BY_ID[planId]?.name || PLAN_BY_ID.free.name;
 
-export const durationLabel = (seconds) =>
-  seconds >= 60 ? `${Math.round(seconds / 60)} min` : `${seconds} s`;
+export const durationLabel = (seconds) => {
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.round((seconds / 60) * 10) / 10;
+  return `${String(minutes).replace(".", ",")} min`;
+};

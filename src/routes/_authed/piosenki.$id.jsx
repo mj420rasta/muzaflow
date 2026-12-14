@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { composeSong, deleteProject, updateSong } from "@/lib/studio-fns";
 import { LANGUAGES } from "@/lib/studio-data";
 import { useMyPlan } from "@/hooks/useMyPlan";
+import { durationLabel } from "@/lib/plan-data";
 
 export const Route = createFileRoute("/_authed/piosenki/$id")({
   head: () => ({ meta: [{ title: "Utwór — Studio Głos" }] }),
@@ -260,7 +261,7 @@ function SongPage() {
               </>
             ) : null}
             <p className="mt-6 text-xs text-muted-foreground">
-              Długość: {Math.round((song.duration_seconds || 0) / 60)} min
+              Długość: {durationLabel(Math.round(song.duration_seconds || 0))}
             </p>
           </section>
         </aside>

@@ -5,6 +5,7 @@ import { Loader2, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { composeSong, createSong } from "@/lib/studio-fns";
 import { useMyPlan } from "@/hooks/useMyPlan";
+import { durationLabel } from "@/lib/plan-data";
 import SourcePicker from "@/components/studio/SourcePicker";
 import SongOptions, { voiceNoteFor } from "@/components/studio/SongOptions";
 import GenerationOverlay from "@/components/studio/GenerationOverlay";
@@ -139,9 +140,7 @@ function SongStudioPage() {
               <span className="rounded-full border border-border/70 px-3 py-1">{form.genre}</span>
               <span className="rounded-full border border-border/70 px-3 py-1">{form.mood}</span>
               <span className="rounded-full border border-border/70 px-3 py-1">
-                {form.durationSeconds >= 60
-                  ? `${Math.round(form.durationSeconds / 60)} min`
-                  : `${form.durationSeconds} s`}
+                {durationLabel(form.durationSeconds)}
               </span>
               <span className="rounded-full border border-border/70 px-3 py-1">
                 {form.instrumental ? "instrumental" : "z wokalem"}
