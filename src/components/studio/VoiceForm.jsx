@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import AudioCapture from "@/components/studio/AudioCapture";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const GENDERS = ["neutralny", "żeński", "męski"];
 
@@ -60,20 +61,24 @@ export default function VoiceForm({ onCreated }) {
       </label>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           <span className="text-sm">Barwa</span>
-          <select
-            value={form.gender}
-            onChange={(event) => set({ gender: event.target.value })}
-            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary/60"
-          >
-            {GENDERS.map((gender) => (
-              <option key={gender} value={gender}>
-                {gender}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Select value={form.gender} onValueChange={(value) => set({ gender: value })}>
+            <SelectTrigger
+              aria-label="Barwa głosu"
+              className="h-auto w-full rounded-xl border-border bg-background px-4 py-3 text-sm focus:border-primary/60 focus:ring-0"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {GENDERS.map((gender) => (
+                <SelectItem key={gender} value={gender}>
+                  {gender}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         <label className="flex flex-col gap-2">
           <span className="text-sm">Cechy (po przecinku)</span>

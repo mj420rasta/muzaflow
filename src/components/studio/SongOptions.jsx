@@ -1,5 +1,14 @@
 import { DURATIONS, GENRES, LANGUAGES, MOODS, THEMES, VOICES } from "@/lib/studio-data";
 import Chip from "@/components/studio/Chip";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const VOICE_NOTES = {
   river: "calm neutral lead vocal",
@@ -124,34 +133,44 @@ export default function SongOptions({ form, set, profiles = [], maxDuration = 18
         </label>
 
         {!form.instrumental ? (
-          <label className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2">
             <span className="text-sm">Głos wokalisty</span>
-            <select
-              value={form.voiceId}
-              onChange={(event) => set({ voiceId: event.target.value })}
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary/60"
-            >
-              <optgroup label="Wbudowane">
-                {VOICES.map((voice) => (
-                  <option key={voice.id} value={voice.id}>
-                    {voice.name} — {voice.character}
-                  </option>
-                ))}
-              </optgroup>
-              {profiles.length ? (
-                <optgroup label="Twoje głosy">
-                  {profiles.map((profile) => (
-                    <option key={profile.id} value={profile.id}>
-                      {profile.name}
-                    </option>
+            <Select value={form.voiceId} onValueChange={(value) => set({ voiceId: value })}>
+              <SelectTrigger
+                aria-label="Głos wokalisty"
+                className="h-auto w-full rounded-xl border-border bg-background px-4 py-3 text-sm focus:border-primary/60 focus:ring-0"
+              >
+                <SelectValue placeholder="Wybierz głos" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                <SelectGroup>
+                  <SelectLabel className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Wbudowane
+                  </SelectLabel>
+                  {VOICES.map((voice) => (
+                    <SelectItem key={voice.id} value={voice.id}>
+                      {voice.name} — {voice.character}
+                    </SelectItem>
                   ))}
-                </optgroup>
-              ) : null}
-            </select>
+                </SelectGroup>
+                {profiles.length ? (
+                  <SelectGroup>
+                    <SelectLabel className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                      Twoje głosy
+                    </SelectLabel>
+                    {profiles.map((profile) => (
+                      <SelectItem key={profile.id} value={profile.id}>
+                        {profile.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ) : null}
+              </SelectContent>
+            </Select>
             <span className="text-xs text-muted-foreground">
               Własne głosy dodasz w zakładce Głosy.
             </span>
-          </label>
+          </div>
         ) : null}
       </div>
     </section>

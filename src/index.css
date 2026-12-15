@@ -148,3 +148,80 @@
     animation: none !important;
   }
 }
+
+/* Store app (Android/iOS WebView) polish. Scoped to html[data-native="1"], so the
+   website on computers and phone browsers keeps its current behavior. */
+html[data-native="1"] {
+  overscroll-behavior: none;
+}
+
+html[data-native="1"] body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-native="1"] button,
+html[data-native="1"] a,
+html[data-native="1"] [role="button"],
+html[data-native="1"] [role="tab"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html[data-native="1"] textarea,
+html[data-native="1"] input,
+html[data-native="1"] .selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+html[data-native="1"] .app-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+html[data-native="1"] .ptr-shell {
+  overscroll-behavior: contain;
+}
+
+/* Floating tab bar: exactly 8px below, safe area handled inside the bar. */
+html[data-native="1"] .app-tabbar {
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: 22px;
+  padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  background: hsl(var(--card) / 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Store-app route transition. */
+.route-anim {
+  animation: route-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes route-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-anim {
+    animation: none;
+  }
+}
+
+/* Mobile touch targets: at least 44px tall on small screens, desktop unchanged. */
+@media (max-width: 767px) {
+  button,
+  [role="button"] {
+    min-height: 44px;
+  }
+}

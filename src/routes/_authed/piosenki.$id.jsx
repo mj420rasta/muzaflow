@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download, Film, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Film, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { composeSong, deleteProject, updateSong } from "@/lib/studio-fns";
 import { LANGUAGES } from "@/lib/studio-data";
 import { useMyPlan } from "@/hooks/useMyPlan";
 import { durationLabel } from "@/lib/plan-data";
+import BackButton from "@/components/BackButton";
 
 export const Route = createFileRoute("/_authed/piosenki/$id")({
   head: () => ({ meta: [{ title: "Utwór — Studio Głos" }] }),
@@ -18,6 +19,7 @@ const LANGUAGE_LABEL = Object.fromEntries(LANGUAGES.map((language) => [language.
 function SongPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: song, isLoading, refetch } = useQuery({
     queryKey: ["song", id],
     queryFn: () => base44.entities.SongProject.get(id),
@@ -37,18 +39,25 @@ function SongPage() {
 
   const regenerateLocked = !!plan && !plan.canRegenerate && !!song?.audio_url;
 
-  const save = async () => {
-    setBusy("save");
-    setMessage("");
-    try {
-      await updateSong({ data: { id, title, lyrics } });
-      await refetch();
-      setMessage("Zapisane.");
-    } catch {
+  const saveMutation = useMutation({
+    mutationFn: (patch) => updateSong({ data: { id, ...patch } }),
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: ["song", id] });
+      const previous = queryClient.getQueryData(["song", id]);
+      queryClient.setQueryData(["song", id], (old) => (old ? { ...old, ...patch } : old));
+      return { previous };
+    },
+    onError: (_error, _patch, context) => {
+      if (context?.previous) queryClient.setQueryData(["song", id], context.previous);
       setMessage("Nie udało się zapisać zmian.");
-    } finally {
-      setBusy("");
-    }
+    },
+    onSuccess: () => setMessage("Zapisane."),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["song", id] }),
+  });
+
+  const save = () => {
+    setMessage("");
+    saveMutation.mutate({ title, lyrics });
   };
 
   const regenerate = async () => {
@@ -103,12 +112,7 @@ function SongPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-      <Link
-        to="/projekty"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" /> Projekty
-      </Link>
+      <BackButton label="Projekty" fallback="/projekty" />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="flex flex-col gap-4">
@@ -164,10 +168,10 @@ function SongPage() {
               <button
                 type="button"
                 onClick={save}
-                disabled={!!busy}
+                disabled={!!busy || saveMutation.isPending}
                 className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm text-foreground transition-colors hover:border-primary/60 disabled:opacity-50"
               >
-                {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Zapisz zmiany
               </button>
             </div>

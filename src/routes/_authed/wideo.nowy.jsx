@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { createVideoProject } from "@/lib/studio-fns";
 import { VIDEO_TEMPLATES } from "@/lib/studio-data";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authed/wideo/nowy")({
   validateSearch: (search) => ({
@@ -129,23 +130,30 @@ function VideoStudioPage() {
               </div>
             </div>
 
-            <label className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2">
               <span className="text-sm">Ścieżka dźwiękowa</span>
-              <select
-                value={songId}
-                onChange={(event) => setSongId(event.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary/60"
+              <Select
+                value={songId || "none"}
+                onValueChange={(value) => setSongId(value === "none" ? "" : value)}
               >
-                <option value="">Bez muzyki (tylko obraz)</option>
-                {songs
-                  .filter((song) => song.audio_url)
-                  .map((song) => (
-                    <option key={song.id} value={song.id}>
-                      {song.title}
-                    </option>
-                  ))}
-              </select>
-            </label>
+                <SelectTrigger
+                  aria-label="Ścieżka dźwiękowa"
+                  className="h-auto w-full rounded-xl border-border bg-background px-4 py-3 text-sm focus:border-primary/60 focus:ring-0"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="none">Bez muzyki (tylko obraz)</SelectItem>
+                  {songs
+                    .filter((song) => song.audio_url)
+                    .map((song) => (
+                      <SelectItem key={song.id} value={song.id}>
+                        {song.title}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="rounded-xl border border-border/70 bg-secondary/30 p-4 text-xs leading-relaxed text-muted-foreground">
               <p className="text-sm text-foreground">{selected?.title}</p>

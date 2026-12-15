@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { checkScene, deleteProject, generateScene, updateVideoProject } from "@/lib/studio-fns";
 import { VIDEO_TEMPLATES } from "@/lib/studio-data";
 import SceneCard from "@/components/video/SceneCard";
+import BackButton from "@/components/BackButton";
 import VideoUpload from "@/components/video/VideoUpload";
 import { useMyPlan } from "@/hooks/useMyPlan";
 
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_authed/teledyski/$id")({
 function VideoPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: project, isLoading, refetch } = useQuery({
     queryKey: ["video", id],
     queryFn: () => base44.entities.VideoProject.get(id),
@@ -50,10 +52,21 @@ function VideoPage() {
 
   const template = VIDEO_TEMPLATES.find((item) => item.id === project?.template_id);
 
-  const saveScenes = async (nextScenes) => {
-    await updateVideoProject({ data: { id, scenes: nextScenes } });
-    await refetch();
-  };
+  const scenesMutation = useMutation({
+    mutationFn: (nextScenes) => updateVideoProject({ data: { id, scenes: nextScenes } }),
+    onMutate: async (nextScenes) => {
+      await queryClient.cancelQueries({ queryKey: ["video", id] });
+      const previous = queryClient.getQueryData(["video", id]);
+      queryClient.setQueryData(["video", id], (old) => (old ? { ...old, scenes: nextScenes } : old));
+      return { previous };
+    },
+    onError: (_error, _scenes, context) => {
+      if (context?.previous) queryClient.setQueryData(["video", id], context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["video", id] }),
+  });
+
+  const saveScenes = (nextScenes) => scenesMutation.mutate(nextScenes);
 
   const addScene = () =>
     saveScenes([...scenes, { id: crypto.randomUUID(), kind: "ai", description: "", status: "draft" }]);
@@ -113,12 +126,7 @@ function VideoPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-      <Link
-        to="/projekty"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" /> Projekty
-      </Link>
+      <BackButton label="Projekty" fallback="/projekty" />
 
       <section className="panel mt-6 p-6 sm:p-8">
         <input

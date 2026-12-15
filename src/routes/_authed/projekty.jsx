@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AudioLines, Film, Plus } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import ProjectCard from "@/components/studio/ProjectCard";
+import PullToRefresh from "@/components/PullToRefresh";
 
 export const Route = createFileRoute("/_authed/projekty")({
   head: () => ({ meta: [{ title: "Projekty — Studio Głos" }] }),
@@ -19,7 +20,7 @@ const GRADIENTS = [
 const LANGUAGE_LABEL = { pl: "Polski", en: "English" };
 
 function ProjectsPage() {
-  const { data: songs = [], isLoading: loadingSongs } = useQuery({
+  const { data: songs = [], isLoading: loadingSongs, refetch: refetchSongs } = useQuery({
     queryKey: ["songs"],
     queryFn: async () => {
       const page = await base44.entities.SongProject.list({ sort: "-created_date", limit: 60 });
@@ -27,7 +28,7 @@ function ProjectsPage() {
     },
   });
 
-  const { data: videos = [], isLoading: loadingVideos } = useQuery({
+  const { data: videos = [], isLoading: loadingVideos, refetch: refetchVideos } = useQuery({
     queryKey: ["videos"],
     queryFn: async () => {
       const page = await base44.entities.VideoProject.list({ sort: "-created_date", limit: 60 });
@@ -35,7 +36,12 @@ function ProjectsPage() {
     },
   });
 
+  const refresh = async () => {
+    await Promise.all([refetchSongs(), refetchVideos()]);
+  };
+
   return (
+    <PullToRefresh onRefresh={refresh}>
     <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -126,6 +132,7 @@ function ProjectsPage() {
         )}
       </section>
     </div>
+    </PullToRefresh>
   );
 }
 

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mic2, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { voicePreview } from "@/lib/studio-fns";
 import { VOICES } from "@/lib/studio-data";
 import VoiceCard from "@/components/studio/VoiceCard";
 import VoiceForm from "@/components/studio/VoiceForm";
+import PullToRefresh from "@/components/PullToRefresh";
 
 export const Route = createFileRoute("/_authed/glosy")({
   head: () => ({ meta: [{ title: "Głosy — Studio Głos" }] }),
@@ -17,12 +18,27 @@ function VoicesPage() {
   const [preview, setPreview] = useState({ id: "", url: "" });
   const [loading, setLoading] = useState("");
 
+  const queryClient = useQueryClient();
   const { data: profiles = [], refetch } = useQuery({
     queryKey: ["voice-profiles"],
     queryFn: async () => {
       const page = await base44.entities.VoiceProfile.list({ sort: "-created_date", limit: 50 });
       return page.items || [];
     },
+  });
+
+  const removeVoice = useMutation({
+    mutationFn: (id) => base44.entities.VoiceProfile.delete(id),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ["voice-profiles"] });
+      const previous = queryClient.getQueryData(["voice-profiles"]);
+      queryClient.setQueryData(["voice-profiles"], (old = []) => old.filter((item) => item.id !== id));
+      return { previous };
+    },
+    onError: (_error, _id, context) => {
+      if (context?.previous) queryClient.setQueryData(["voice-profiles"], context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["voice-profiles"] }),
   });
 
   const play = async (voice) => {
@@ -38,12 +54,8 @@ function VoicesPage() {
     }
   };
 
-  const removeProfile = async (id) => {
-    await base44.entities.VoiceProfile.delete(id);
-    await refetch();
-  };
-
   return (
+    <PullToRefresh onRefresh={refetch}>
     <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
       <p className="eyebrow">Głosy</p>
       <h1 className="display-title mt-4 text-4xl sm:text-5xl">Czyjś głos w Twoim utworze</h1>
@@ -96,8 +108,8 @@ function VoicesPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeProfile(profile.id)}
-                      className="text-muted-foreground transition-colors hover:text-destructive"
+                      onClick={() => removeVoice.mutate(profile.id)}
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-destructive sm:h-auto sm:w-auto"
                       aria-label="Usuń głos"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -118,5 +130,6 @@ function VoicesPage() {
         </div>
       </div>
     </div>
+    </PullToRefresh>
   );
 }
