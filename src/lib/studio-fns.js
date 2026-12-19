@@ -70,36 +70,53 @@ export const createSong = createServerFn({ method: "POST" })
     if (!limits.canCreateSong) throw new Error("LIMIT_UTWOROW");
     const durationSeconds = Math.min(data.durationSeconds, limits.maxDuration);
 
-    let transcript = "";
-    if (data.humUri) {
-      transcript = await service.integrations.Core.TranscribeAudio({ audio_url: data.humUri }).catch(() => "");
+    // Limit utworów rezerwujemy atomowo, zanim zlecimy płatne generowanie.
+    const claimQuery =
+      limits.songLimit === null
+        ? { id: account.id }
+        : {
+            id: account.id,
+            $or: [{ songs_used: { $lt: limits.songLimit } }, { songs_used: { $exists: false } }],
+          };
+    const claim = await service.entities.Account.updateMany(claimQuery, { $inc: { songs_used: 1 } });
+    if (!claim?.updated) throw new Error("LIMIT_UTWOROW");
+
+    try {
+      let transcript = "";
+      if (data.humUri) {
+        transcript = await service.integrations.Core.TranscribeAudio({ audio_url: data.humUri }).catch(() => "");
+      }
+
+      const draft = await service.integrations.Core.InvokeLLM({
+        prompt: lyricsPrompt(data, transcript),
+        file_urls: data.imageUri ? [data.imageUri] : undefined,
+        response_json_schema: LYRICS_SCHEMA,
+      });
+
+      return await base44.entities.SongProject.create({
+        title: draft?.title || "Nowy utwór",
+        status: "draft",
+        source_type: data.sourceType,
+        brief: data.brief || "",
+        own_lyrics: data.ownLyrics || "",
+        source_image_uri: data.imageUri || "",
+        source_audio_uri: data.humUri || "",
+        language: data.language,
+        genre: data.genre,
+        mood: data.mood,
+        duration_seconds: durationSeconds,
+        instrumental: data.instrumental,
+        lyrics: draft?.lyrics || "",
+        style: draft?.style || "",
+        voice_note: data.voiceNote || "",
+      });
+    } catch (error) {
+      await service.entities.Account.updateMany(
+        { id: account.id, songs_used: { $gt: 0 } },
+        { $inc: { songs_used: -1 } },
+      );
+      throw error;
     }
-
-    const draft = await service.integrations.Core.InvokeLLM({
-      prompt: lyricsPrompt(data, transcript),
-      file_urls: data.imageUri ? [data.imageUri] : undefined,
-      response_json_schema: LYRICS_SCHEMA,
-    });
-
-    const song = await base44.entities.SongProject.create({
-      title: draft?.title || "Nowy utwór",
-      status: "draft",
-      source_type: data.sourceType,
-      brief: data.brief || "",
-      own_lyrics: data.ownLyrics || "",
-      source_image_uri: data.imageUri || "",
-      source_audio_uri: data.humUri || "",
-      language: data.language,
-      genre: data.genre,
-      mood: data.mood,
-      duration_seconds: durationSeconds,
-      instrumental: data.instrumental,
-      lyrics: draft?.lyrics || "",
-      style: draft?.style || "",
-      voice_note: data.voiceNote || "",
-    });
-    await service.entities.Account.update(account.id, { songs_used: (account.songs_used || 0) + 1 });
-    return song;
   });
 
 export const composeSong = createServerFn({ method: "POST" })
@@ -109,18 +126,20 @@ export const composeSong = createServerFn({ method: "POST" })
     const base44 = context.getBase44();
     const song = await base44.entities.SongProject.get(data.id);
     const account = await loadAccount(base44, context.user);
-    if (!planFor(context.user, account).canRegenerate && song.audio_url) {
+    const limits = planFor(context.user, account);
+    if (!limits.canRegenerate && song.audio_url) {
       throw new Error("REGENERACJA_PLATNA");
     }
+    const durationSeconds = Math.min(Math.round(song.duration_seconds || 60), limits.maxDuration);
     await base44.entities.SongProject.update(data.id, { status: "composing", error_message: "" });
 
     try {
-      const client = musicGateway(base44, song.duration_seconds);
+      const client = musicGateway(base44, durationSeconds);
       const result = await client.post("/audio/music", {
         body: {
           model: "automatic",
           prompt: buildSongPrompt(song),
-          duration_seconds: Math.round(song.duration_seconds || 60),
+          duration_seconds: durationSeconds,
           instrumental: !!song.instrumental,
         },
       });
@@ -128,7 +147,7 @@ export const composeSong = createServerFn({ method: "POST" })
       return await base44.entities.SongProject.update(data.id, {
         status: "ready",
         audio_url: result.url,
-        duration_seconds: Math.round(result.duration_seconds || song.duration_seconds || 60),
+        duration_seconds: Math.min(Math.round(result.duration_seconds || durationSeconds), limits.maxDuration),
         error_message: "",
       });
     } catch (error) {
@@ -155,12 +174,17 @@ export const updateSong = createServerFn({ method: "POST" })
       voiceNote: z.string().max(300).optional(),
     }),
   )
-  .handler(({ data, context }) => {
+  .handler(async ({ data, context }) => {
+    const base44 = context.getBase44();
     const { id, durationSeconds, voiceNote, ...rest } = data;
     const patch = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
-    if (durationSeconds !== undefined) patch.duration_seconds = durationSeconds;
+    if (durationSeconds !== undefined) {
+      const account = await loadAccount(base44, context.user);
+      const limits = planFor(context.user, account);
+      patch.duration_seconds = Math.min(durationSeconds, limits.maxDuration);
+    }
     if (voiceNote !== undefined) patch.voice_note = voiceNote;
-    return context.getBase44().entities.SongProject.update(id, patch);
+    return base44.entities.SongProject.update(id, patch);
   });
 
 export const createVideoProject = createServerFn({ method: "POST" })
@@ -219,6 +243,7 @@ export const generateScene = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const base44 = context.getBase44();
+    const service = base44.asServiceRole;
     const account = await loadAccount(base44, context.user);
     const limits = planFor(context.user, account);
     if (!limits.canGenerateVideo) throw new Error("TELEDYSKI_ZA_MONETY");
@@ -227,6 +252,15 @@ export const generateScene = createServerFn({ method: "POST" })
     const scenes = project.scenes || [];
     const index = scenes.findIndex((scene) => scene.id === data.sceneId);
     if (index === -1) throw new Error("Scene not found");
+
+    // Monetę zdejmujemy atomowo przed zleceniem płatnego generowania.
+    if (!limits.isAdmin) {
+      const claim = await service.entities.Account.updateMany(
+        { id: account.id, coins: { $gt: 0 } },
+        { $inc: { coins: -1 } },
+      );
+      if (!claim?.updated) throw new Error("TELEDYSKI_ZA_MONETY");
+    }
 
     const request = {
       model: VIDEO_MODEL,
@@ -239,7 +273,15 @@ export const generateScene = createServerFn({ method: "POST" })
       request.input_references = [{ type: "image_url", image_url: { url: data.imageUri } }];
     }
 
-    const job = await videoGateway(base44).create(request);
+    let job;
+    try {
+      job = await videoGateway(base44).create(request);
+    } catch (error) {
+      if (!limits.isAdmin) {
+        await service.entities.Account.updateMany({ id: account.id }, { $inc: { coins: 1 } });
+      }
+      throw error;
+    }
 
     const nextScenes = [...scenes];
     nextScenes[index] = {
@@ -252,12 +294,6 @@ export const generateScene = createServerFn({ method: "POST" })
       error: "",
       video_url: "",
     };
-
-    if (!limits.isAdmin) {
-      await base44.asServiceRole.entities.Account.update(account.id, {
-        coins: Math.max((account.coins || 0) - 1, 0),
-      });
-    }
 
     return base44.entities.VideoProject.update(data.id, { scenes: nextScenes, status: "generating" });
   });
