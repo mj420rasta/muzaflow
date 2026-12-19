@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { loadAccount, planFor } from "@/lib/plan.server";
+import { generateVocalTrack } from "@/lib/elevenlabs.server";
 import {
   LYRICS_SCHEMA,
   buildScenePrompt,
@@ -112,6 +113,7 @@ export const createSong = createServerFn({ method: "POST" })
       durationSeconds: z.number().min(15).max(900),
       instrumental: z.boolean(),
       voiceNote: z.string().max(400).optional(),
+      voiceProfileId: z.string().max(100).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -140,6 +142,17 @@ export const createSong = createServerFn({ method: "POST" })
     const claim = await service.entities.Account.updateMany(claimQuery, { $inc: { songs_used: 1 } });
     if (!claim?.updated) throw new Error("LIMIT_UTWOROW");
 
+    // Profil głosu bierzemy tylko spośród profili użytkownika i tylko z klonem ElevenLabs.
+    let voiceProfileId = "";
+    if (data.voiceProfileId && !data.instrumental) {
+      const page = await service.entities.VoiceProfile.filter(
+        { id: data.voiceProfileId, created_by_id: context.user.id },
+        { limit: 1 },
+      );
+      const profile = (page.items || [])[0];
+      if (profile?.elevenlabs_voice_id) voiceProfileId = profile.id;
+    }
+
     try {
       return await base44.entities.SongProject.create({
         title: draft?.title || "Nowy utwór",
@@ -158,6 +171,7 @@ export const createSong = createServerFn({ method: "POST" })
         style: draft?.style || "",
         custom_prompt: data.customPrompt || "",
         voice_note: data.voiceNote || "",
+        voice_profile_id: voiceProfileId,
       });
     } catch (error) {
       await service.entities.Account.updateMany(
@@ -193,12 +207,18 @@ export const composeSong = createServerFn({ method: "POST" })
         },
       });
 
-      return await base44.entities.SongProject.update(data.id, {
+      const updated = await base44.entities.SongProject.update(data.id, {
         status: "ready",
         audio_url: result.url,
         duration_seconds: Math.min(Math.round(result.duration_seconds || durationSeconds), limits.maxDuration),
         error_message: "",
       });
+      // Osobna ścieżka wokalna ElevenLabs, gdy wybrany profil ma klon.
+      if (!updated.instrumental && updated.voice_profile_id) {
+        await generateVocalTrack(base44, context.user, updated);
+        return base44.entities.SongProject.get(data.id);
+      }
+      return updated;
     } catch (error) {
       await base44.entities.SongProject.update(data.id, {
         status: "failed",

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mic2, Trash2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { voicePreview } from "@/lib/studio-fns";
 import { VOICES } from "@/lib/studio-data";
 import VoiceCard from "@/components/studio/VoiceCard";
 import VoiceForm from "@/components/studio/VoiceForm";
+import VoiceProfileCard from "@/components/studio/VoiceProfileCard";
 import PullToRefresh from "@/components/PullToRefresh";
 
 export const Route = createFileRoute("/_authed/glosy")({
@@ -18,27 +18,12 @@ function VoicesPage() {
   const [preview, setPreview] = useState({ id: "", url: "" });
   const [loading, setLoading] = useState("");
 
-  const queryClient = useQueryClient();
   const { data: profiles = [], refetch } = useQuery({
     queryKey: ["voice-profiles"],
     queryFn: async () => {
       const page = await base44.entities.VoiceProfile.list({ sort: "-created_date", limit: 50 });
       return page.items || [];
     },
-  });
-
-  const removeVoice = useMutation({
-    mutationFn: (id) => base44.entities.VoiceProfile.delete(id),
-    onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ["voice-profiles"] });
-      const previous = queryClient.getQueryData(["voice-profiles"]);
-      queryClient.setQueryData(["voice-profiles"], (old = []) => old.filter((item) => item.id !== id));
-      return { previous };
-    },
-    onError: (_error, _id, context) => {
-      if (context?.previous) queryClient.setQueryData(["voice-profiles"], context.previous);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["voice-profiles"] }),
   });
 
   const play = async (voice) => {
@@ -86,71 +71,9 @@ function VoicesPage() {
             <h2 className="text-lg font-semibold">Twoje głosy</h2>
             {profiles.length ? (
               <div className="mt-3 flex flex-col gap-2">
-                {profiles.map((profile) => {
-                  const sampleCount =
-                    (Array.isArray(profile.samples) ? profile.samples.filter(Boolean).length : 0) ||
-                    (profile.sample_uri ? 1 : 0);
-                  const ready = profile.status === "Ready for Production";
-                  return (
-                  <article key={profile.id} className="panel flex items-start justify-between gap-4 p-5">
-                    <div>
-                      <h3 className="inline-flex items-center gap-2 text-base font-semibold">
-                        <Mic2 className="h-4 w-4 text-primary" />
-                        {profile.name}
-                      </h3>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {profile.gender}
-                        {profile.tags?.length ? ` · ${profile.tags.join(", ")}` : ""}
-                      </p>
-                      {profile.description ? (
-                        <p className="mt-2 max-w-md text-xs leading-relaxed text-muted-foreground/80">
-                          {profile.description}
-                        </p>
-                      ) : null}
-                      {profile.voice_signature ? (
-                        <p className="mt-2 max-w-md text-xs leading-relaxed text-primary/90">
-                          Klon głosu: {profile.voice_signature}
-                        </p>
-                      ) : null}
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="rounded-full border border-border/70 px-2.5 py-0.5 text-[11px] text-muted-foreground">
-                          {sampleCount}/10 próbek
-                        </span>
-                        <span
-                          className={
-                            ready
-                              ? "rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300"
-                              : "rounded-full border border-border/70 px-2.5 py-0.5 text-[11px] text-muted-foreground"
-                          }
-                        >
-                          {ready ? "Ready for Production" : "Draft"}
-                        </span>
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground/60">
-                          {profile.kind === "recorded" ? "z próbkami nagrania" : "z opisu"}
-                        </span>
-                      </div>
-                      {ready ? (
-                        <p className="mt-2 text-xs text-emerald-300">
-                          Możesz używać tego głosu w nowych projektach.
-                        </p>
-                      ) : (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Status sprawdzimy 24 godziny po utworzeniu profilu — przy co najmniej 10 próbkach
-                          stanie się gotowy do produkcji.
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeVoice.mutate(profile.id)}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-destructive sm:h-auto sm:w-auto"
-                      aria-label="Usuń głos"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </article>
-                  );
-                })}
+                {profiles.map((profile) => (
+                  <VoiceProfileCard key={profile.id} profile={profile} onChanged={refetch} />
+                ))}
               </div>
             ) : (
               <p className="mt-3 rounded-xl border border-dashed border-border/80 px-5 py-6 text-sm text-muted-foreground">

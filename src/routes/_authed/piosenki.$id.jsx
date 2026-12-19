@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Film, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Film, Loader2, Mic2, RefreshCw, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { composeSong, deleteProject, updateSong } from "@/lib/studio-fns";
+import { generateVocal } from "@/lib/elevenlabs-fns";
 import { LANGUAGES } from "@/lib/studio-data";
 import { useMyPlan } from "@/hooks/useMyPlan";
+import useSignedUrl from "@/hooks/useSignedUrl";
 import { durationLabel } from "@/lib/plan-data";
 import BackButton from "@/components/BackButton";
 
@@ -30,7 +32,10 @@ function SongPage() {
   const [customPrompt, setCustomPrompt] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [vocalBusy, setVocalBusy] = useState(false);
+  const [vocalMessage, setVocalMessage] = useState("");
   const { data: plan } = useMyPlan();
+  const vocalUrl = useSignedUrl(song?.vocal_uri || "");
 
   useEffect(() => {
     if (!song) return;
@@ -77,6 +82,24 @@ function SongPage() {
     } finally {
       setBusy("");
       refetch();
+    }
+  };
+
+  const runVocal = async () => {
+    setVocalBusy(true);
+    setVocalMessage("");
+    try {
+      await generateVocal({ data: { id } });
+      await refetch();
+    } catch (err) {
+      const code = String(err?.message || "");
+      setVocalMessage(
+        code.includes("BRAK_KLONU_ELEVENLABS") || code.includes("BRAK_PROFILU_GLOSU")
+          ? "Ten utwór nie jest powiązany z profilem głosu z klonem ElevenLabs."
+          : "Nie udało się wygenerować wokalu. Spróbuj ponownie.",
+      );
+    } finally {
+      setVocalBusy(false);
     }
   };
 
@@ -163,6 +186,74 @@ function SongPage() {
               )}
             </div>
           </section>
+
+          {song.voice_profile_id || song.vocal_uri || ["generating", "ready", "failed"].includes(song.vocal_status) ? (
+            <section className="panel p-6 sm:p-8">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 className="display-title text-2xl">Wokal ElevenLabs</h2>
+                <span
+                  className={
+                    song.vocal_status === "ready"
+                      ? "rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300"
+                      : song.vocal_status === "failed"
+                        ? "rounded-full border border-destructive/40 px-2.5 py-0.5 text-[11px] text-destructive"
+                        : "rounded-full border border-border/70 px-2.5 py-0.5 text-[11px] text-muted-foreground"
+                  }
+                >
+                  {song.vocal_status === "ready"
+                    ? "Gotowy"
+                    : song.vocal_status === "generating"
+                      ? "Generuję…"
+                      : song.vocal_status === "failed"
+                        ? "Błąd"
+                        : "Nie wygenerowano"}
+                </span>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Osobna ścieżka wokalna z głosem sklonowanym w ElevenLabs. ElevenLabs czyta tekst utworu —
+                podkład muzyczny nadal tworzy silnik MuzaFlow, więc możesz zmiksować oba pliki.
+              </p>
+
+              {song.vocal_status === "generating" ? (
+                <div className="mt-4 flex items-center gap-3 rounded-xl border border-border/70 bg-secondary/40 px-4 py-4 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  Generuję wokal z ElevenLabs…
+                </div>
+              ) : null}
+
+              {vocalUrl ? (
+                <>
+                  <audio controls src={vocalUrl} className="mt-4 w-full" />
+                  <a
+                    href={vocalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    download
+                    className="mt-3 inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs text-foreground transition-colors hover:border-primary/60"
+                  >
+                    <Download className="h-3.5 w-3.5 text-primary" /> Pobierz wokal
+                  </a>
+                </>
+              ) : null}
+
+              {song.vocal_status === "failed" && song.vocal_error ? (
+                <p className="mt-3 text-xs text-destructive">{song.vocal_error}</p>
+              ) : null}
+
+              {song.vocal_status !== "generating" ? (
+                <button
+                  type="button"
+                  onClick={runVocal}
+                  disabled={vocalBusy}
+                  className="mt-4 inline-flex items-center gap-2 rounded-full border border-primary/50 px-4 py-2 text-sm text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+                >
+                  {vocalBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic2 className="h-4 w-4" />}
+                  {song.vocal_uri ? "Wygeneruj wokal ponownie" : "Wygeneruj wokal"}
+                </button>
+              ) : null}
+              {vocalMessage ? <p className="mt-2 text-xs text-destructive">{vocalMessage}</p> : null}
+            </section>
+          ) : null}
 
           <section className="panel p-6 sm:p-8">
             <div className="flex items-baseline justify-between gap-4">

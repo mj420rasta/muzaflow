@@ -104,6 +104,35 @@
       "type": "string",
       "description": "Opis barwy wokalu u\u017cyty w promptcie"
     },
+    "vocal_uri": {
+      "type": "string",
+      "description": "Prywatny plik \u015bcie\u017cki wokalnej wygenerowanej przez ElevenLabs"
+    },
+    "vocal_status": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "generating",
+        "ready",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red"
+      ],
+      "default": "idle",
+      "description": "Stan generowania wokalu w ElevenLabs"
+    },
+    "vocal_error": {
+      "type": "string",
+      "description": "Komunikat ostatniego b\u0142\u0119du generowania wokalu"
+    },
+    "vocal_voice_profile_id": {
+      "type": "string",
+      "description": "Profil g\u0142osu u\u017cyty do wokalu ElevenLabs"
+    },
     "error_message": {
       "type": "string",
       "description": "Komunikat ostatniego b\u0142\u0119du generowania"

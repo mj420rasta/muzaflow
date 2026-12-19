@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AudioLines, Loader2, Plus, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { cloneVoice } from "@/lib/studio-fns";
+import { cloneVoiceElevenLabs } from "@/lib/elevenlabs-fns";
 import AudioCapture from "@/components/studio/AudioCapture";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -15,6 +16,7 @@ export default function VoiceForm({ onCreated }) {
   const [signature, setSignature] = useState("");
   const [cloning, setCloning] = useState(false);
   const [cloneError, setCloneError] = useState("");
+  const [elevenLabsConsent, setElevenLabsConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -51,7 +53,7 @@ export default function VoiceForm({ onCreated }) {
     try {
       let finalSignature = signature.trim();
       if (samples.length && !finalSignature) finalSignature = await clone();
-      await base44.entities.VoiceProfile.create({
+      const created = await base44.entities.VoiceProfile.create({
         name: form.name.trim(),
         kind: samples.length ? "recorded" : "custom",
         gender: form.gender,
@@ -65,11 +67,16 @@ export default function VoiceForm({ onCreated }) {
         samples,
         voice_signature: finalSignature,
         status: "Draft",
+        elevenlabs_consent: samples.length ? elevenLabsConsent : false,
       });
+      if (samples.length && elevenLabsConsent) {
+        await cloneVoiceElevenLabs({ data: { profileId: created.id, consent: true } }).catch(() => null);
+      }
       setForm({ name: "", gender: "neutralny", tags: "", description: "" });
       setSamples([]);
       setSignature("");
       setCloneError("");
+      setElevenLabsConsent(false);
       onCreated();
     } catch {
       setError("Nie udało się zapisać głosu. Spróbuj ponownie.");
@@ -212,6 +219,24 @@ export default function VoiceForm({ onCreated }) {
             </label>
           ) : null}
           {cloneError ? <p className="mt-2 text-xs text-destructive">{cloneError}</p> : null}
+        </div>
+
+        <div className="mt-3 rounded-xl border border-border/70 bg-secondary/30 p-4">
+          <p className="text-sm">Klon ElevenLabs</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {samples.length
+              ? "Po zapisaniu profilu wyślemy próbki do ElevenLabs i utworzymy klon głosu do wokalu w utworach."
+              : "Dodaj co najmniej jedną próbkę, żeby móc sklonować głos w ElevenLabs."}
+          </p>
+          <label className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={elevenLabsConsent}
+              onChange={(event) => setElevenLabsConsent(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
+            />
+            <span>Mam prawo do sklonowania tego głosu i zgadzam się na przesłanie próbek do ElevenLabs.</span>
+          </label>
         </div>
       </div>
 
