@@ -13,6 +13,40 @@ import {
 
 const VIDEO_MODEL = "seedance_2_fast";
 
+// Tylko pliki z prywatnego magazynu aplikacji (UploadPrivateFile) mogą trafić
+// do modelu wideo — żadnych zewnętrznych adresów (ochrona przed SSRF).
+const PRIVATE_FILE_URI =
+  /^mp\/private\/[A-Za-z0-9_-]{1,64}\/app-users\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9._-]{1,200}$/;
+// Identyfikator zadania wideo trafia do ścieżki URL AI gatewaya — tylko bezpieczne znaki.
+const JOB_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const SCENE_KEYS = [
+  "id",
+  "kind",
+  "description",
+  "image_uri",
+  "video_uri",
+  "video_url",
+  "job_id",
+  "prompt",
+  "status",
+  "error",
+];
+
+const cleanScene = (scene) => {
+  const out = {};
+  for (const key of SCENE_KEYS) {
+    const value = scene?.[key];
+    if (value === undefined || value === null) continue;
+    const limit = key === "description" || key === "prompt" ? 1200 : 500;
+    out[key] = String(value).slice(0, limit);
+  }
+  if (out.job_id && !JOB_ID.test(out.job_id)) throw new Error("NIEPRAWIDLOWA_SCENA");
+  if (out.image_uri && !PRIVATE_FILE_URI.test(out.image_uri)) throw new Error("NIEPRAWIDLOWA_SCENA");
+  if (out.video_uri && !PRIVATE_FILE_URI.test(out.video_uri)) throw new Error("NIEPRAWIDLOWA_SCENA");
+  return out;
+};
+
 const lyricsPrompt = (data, transcript) => {
   const lines = [
     "Jesteś doświadczonym tekściarzem i producentem muzycznym. Tworzysz materiał, który użytkownik chce wydać.",
@@ -244,6 +278,7 @@ export const updateVideoProject = createServerFn({ method: "POST" })
     const patch = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
     if (aspectRatio !== undefined) patch.aspect_ratio = aspectRatio;
     if (audioUrl !== undefined) patch.audio_url = audioUrl;
+    if (data.scenes !== undefined) patch.scenes = data.scenes.map(cleanScene);
     return context.getBase44().entities.VideoProject.update(id, patch);
   });
 
@@ -264,6 +299,8 @@ export const generateScene = createServerFn({ method: "POST" })
     const account = await loadAccount(base44, context.user);
     const limits = planFor(context.user, account);
     if (!limits.canGenerateVideo) throw new Error("TELEDYSKI_ZA_MONETY");
+
+    if (data.imageUri && !PRIVATE_FILE_URI.test(data.imageUri)) throw new Error("NIEPRAWIDLOWY_OBRAZ");
 
     const project = await base44.entities.VideoProject.get(data.id);
     const scenes = project.scenes || [];
@@ -327,6 +364,7 @@ export const checkScene = createServerFn({ method: "POST" })
 
     const scene = scenes[index];
     if (!scene.job_id || scene.status === "ready" || scene.status === "failed") return project;
+    if (!JOB_ID.test(String(scene.job_id))) throw new Error("NIEPRAWIDLOWA_SCENA");
 
     const job = await videoGateway(base44).retrieve(scene.job_id);
     const nextScenes = [...scenes];
