@@ -34,6 +34,7 @@ function SongStudioPage() {
     genre: "Rap i hip-hop",
     mood: "Energetyczny",
     theme: "",
+    customPrompt: "",
     durationSeconds: 60,
     instrumental: false,
     voiceId: "river",
@@ -89,6 +90,7 @@ function SongStudioPage() {
           genre: form.genre,
           mood: form.mood,
           theme: form.theme || undefined,
+          customPrompt: form.customPrompt.trim() || undefined,
           durationSeconds: Math.min(form.durationSeconds, maxDuration),
           instrumental: form.instrumental,
           voiceNote: form.instrumental ? undefined : voiceNoteFor(form.voiceId, profiles),
@@ -154,6 +156,11 @@ function SongStudioPage() {
               </span>
               {form.theme ? (
                 <span className="rounded-full border border-border/70 px-3 py-1">{form.theme}</span>
+              ) : null}
+              {form.customPrompt.trim() ? (
+                <span className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-primary">
+                  własny prompt
+                </span>
               ) : null}
             </div>
 

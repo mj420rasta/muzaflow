@@ -25,6 +25,9 @@ const lyricsPrompt = (data, transcript) => {
   }
   if (data.brief) lines.push(`Pomysł użytkownika: ${data.brief}`);
   if (data.theme) lines.push(`Motyw, na którym się skupiasz: ${data.theme}.`);
+  if (data.customPrompt) {
+    lines.push(`Własne wskazówki brzmienia od użytkownika — uwzględnij je w polu style: ${data.customPrompt}`);
+  }
   if (data.imageUri) lines.push("Utwór jest inspirowany załączonym zdjęciem — oddaj jego nastrój i szczegóły.");
   if (transcript) lines.push(`Użytkownik zanucił melodię. Transkrypcja nagrania: ${transcript}`);
   if (data.ownLyrics) {
@@ -71,9 +74,10 @@ export const createSong = createServerFn({ method: "POST" })
       genre: z.string().max(60),
       mood: z.string().max(60),
       theme: z.string().max(120).optional(),
+      customPrompt: z.string().max(600).optional(),
       durationSeconds: z.number().min(15).max(900),
       instrumental: z.boolean(),
-      voiceNote: z.string().max(300).optional(),
+      voiceNote: z.string().max(400).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -118,6 +122,7 @@ export const createSong = createServerFn({ method: "POST" })
         instrumental: data.instrumental,
         lyrics: draft?.lyrics || "",
         style: draft?.style || "",
+        custom_prompt: data.customPrompt || "",
         voice_note: data.voiceNote || "",
       });
     } catch (error) {
@@ -181,12 +186,13 @@ export const updateSong = createServerFn({ method: "POST" })
       language: z.string().max(8).optional(),
       durationSeconds: z.number().min(15).max(900).optional(),
       instrumental: z.boolean().optional(),
-      voiceNote: z.string().max(300).optional(),
+      voiceNote: z.string().max(400).optional(),
+      customPrompt: z.string().max(600).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     const base44 = context.getBase44();
-    const { id, durationSeconds, voiceNote, ...rest } = data;
+    const { id, durationSeconds, voiceNote, customPrompt, ...rest } = data;
     const patch = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
     if (durationSeconds !== undefined) {
       const account = await loadAccount(base44, context.user);
@@ -194,6 +200,7 @@ export const updateSong = createServerFn({ method: "POST" })
       patch.duration_seconds = Math.min(durationSeconds, limits.maxDuration);
     }
     if (voiceNote !== undefined) patch.voice_note = voiceNote;
+    if (customPrompt !== undefined) patch.custom_prompt = customPrompt;
     return base44.entities.SongProject.update(id, patch);
   });
 
@@ -347,6 +354,28 @@ export const deleteProject = createServerFn({ method: "POST" })
     if (data.kind === "song") await base44.entities.SongProject.delete(data.id);
     else await base44.entities.VideoProject.delete(data.id);
     return { success: true };
+  });
+
+// Klon głosu: analizuje prawdziwe próbki nagrania i tworzy odcisk głosu,
+// którym potem śpiewa wokal w generowanych utworach.
+export const cloneVoice = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ samples: z.array(z.string().max(500)).min(1).max(3) }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const result = await service.integrations.Core.InvokeLLM({
+      prompt:
+        "Jesteś ekspertem od produkcji wokalnej. Posłuchaj załączonych nagrań głosu i opisz po angielsku barwę tego głosu w jednym zwięzłym akapicie (maks. 280 znaków), który posłuży jako opis wokalu w generatorze piosenek. Uwzględnij: płeć i wiek brzmienia, wysokość (niski/średni/wysoki), barwę (ciepła, jasna, chrypliwa, nosowa itp.), tempo i sposób artykulacji oraz akcent, jeśli jest słyszalny. Nie dodawaj wstępu ani cudzysłowów — tylko sam opis po angielsku.",
+      file_urls: data.samples,
+      response_json_schema: {
+        type: "object",
+        properties: { signature: { type: "string" } },
+        required: ["signature"],
+      },
+    });
+    const signature = String(result?.signature || "").trim().slice(0, 400);
+    if (!signature) throw new Error("NIE_UDALO_SIE_ANALIZOWAC");
+    return { signature };
   });
 
 export const voicePreview = createServerFn({ method: "POST" })

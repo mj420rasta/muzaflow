@@ -107,6 +107,11 @@ function VoicesPage() {
                           {profile.description}
                         </p>
                       ) : null}
+                      {profile.voice_signature ? (
+                        <p className="mt-2 max-w-md text-xs leading-relaxed text-primary/90">
+                          Klon głosu: {profile.voice_signature}
+                        </p>
+                      ) : null}
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <span className="rounded-full border border-border/70 px-2.5 py-0.5 text-[11px] text-muted-foreground">
                           {sampleCount}/10 próbek

@@ -22,6 +22,7 @@ export const voiceNoteFor = (voiceId, profiles) => {
   if (VOICE_NOTES[voiceId]) return VOICE_NOTES[voiceId];
   const profile = profiles.find((item) => item.id === voiceId);
   if (!profile) return "";
+  if (profile.voice_signature) return profile.voice_signature.slice(0, 400);
   return [profile.gender, profile.description, (profile.tags || []).join(", ")]
     .filter(Boolean)
     .join(", ")
@@ -53,8 +54,11 @@ export default function SongOptions({ form, set, profiles = [], maxDuration = 18
       </div>
 
       <div>
-        <p className="eyebrow">Gatunek</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex items-baseline justify-between gap-4">
+          <p className="eyebrow">Gatunek</p>
+          <span className="text-xs text-muted-foreground">{GENRES.length} gatunków</span>
+        </div>
+        <div className="mt-3 flex max-h-64 flex-wrap gap-2 overflow-y-auto pr-1">
           {GENRES.map((genre) => (
             <Chip key={genre} active={form.genre === genre} onClick={() => set({ genre })}>
               {genre}
@@ -87,6 +91,21 @@ export default function SongOptions({ form, set, profiles = [], maxDuration = 18
             </Chip>
           ))}
         </div>
+      </div>
+
+      <div>
+        <p className="eyebrow">Własny prompt</p>
+        <textarea
+          value={form.customPrompt || ""}
+          onChange={(event) => set({ customPrompt: event.target.value })}
+          rows={3}
+          maxLength={600}
+          placeholder="np. ciepłe analogowe syntezatory, mocny bas, żeński wokal z pogłosem, 100 BPM"
+          className="mt-3 w-full resize-none rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-primary/60"
+        />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Opisz brzmienie po swojemu — dopiszemy to do stylu utworu.
+        </p>
       </div>
 
       <div>

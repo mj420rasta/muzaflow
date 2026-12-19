@@ -27,6 +27,7 @@ function SongPage() {
 
   const [title, setTitle] = useState("");
   const [lyrics, setLyrics] = useState("");
+  const [customPrompt, setCustomPrompt] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const { data: plan } = useMyPlan();
@@ -35,6 +36,7 @@ function SongPage() {
     if (!song) return;
     setTitle(song.title || "");
     setLyrics(song.lyrics || "");
+    setCustomPrompt(song.custom_prompt || "");
   }, [song?.id, song?.updated_date]);
 
   const regenerateLocked = !!plan && !plan.canRegenerate && !!song?.audio_url;
@@ -57,7 +59,7 @@ function SongPage() {
 
   const save = () => {
     setMessage("");
-    saveMutation.mutate({ title, lyrics });
+    saveMutation.mutate({ title, lyrics, customPrompt });
   };
 
   const regenerate = async () => {
@@ -264,6 +266,15 @@ function SongPage() {
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{song.style}</p>
               </>
             ) : null}
+            <p className="eyebrow mt-6">Własny prompt</p>
+            <textarea
+              value={customPrompt}
+              onChange={(event) => setCustomPrompt(event.target.value)}
+              rows={3}
+              maxLength={600}
+              placeholder="Dodaj własne wskazówki brzmienia…"
+              className="mt-2 w-full resize-none rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs leading-relaxed outline-none placeholder:text-muted-foreground/60 focus:border-primary/60"
+            />
             <p className="mt-6 text-xs text-muted-foreground">
               Długość: {durationLabel(Math.round(song.duration_seconds || 0))}
             </p>

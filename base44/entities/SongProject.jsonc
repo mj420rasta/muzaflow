@@ -88,6 +88,10 @@
       "type": "string",
       "description": "Opis brzmienia u\u017cyty w generatorze muzyki"
     },
+    "custom_prompt": {
+      "type": "string",
+      "description": "W\u0142asny prompt brzmienia podany przez u\u017cytkownika"
+    },
     "audio_url": {
       "type": "string",
       "description": "Adres gotowego pliku audio"
