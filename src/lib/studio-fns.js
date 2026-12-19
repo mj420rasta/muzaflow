@@ -156,11 +156,16 @@ export const composeSong = createServerFn({ method: "POST" })
     const song = await base44.entities.SongProject.get(data.id);
     const account = await loadAccount(base44, context.user);
     const limits = planFor(context.user, account);
-    if (!limits.canRegenerate && song.audio_url) {
+    if (!limits.canRegenerate && (song.audio_url || song.status === "failed")) {
       throw new Error("REGENERACJA_PLATNA");
     }
     const durationSeconds = Math.min(Math.round(song.duration_seconds || 60), limits.maxDuration);
-    await base44.entities.SongProject.update(data.id, { status: "composing", error_message: "" });
+    // Atomowa rezerwacja przed płatnym generowaniem: tylko jedno wywołanie naraz.
+    const claim = await base44.entities.SongProject.updateMany(
+      { id: data.id, status: { $nin: ["composing"] } },
+      { $set: { status: "composing", error_message: "" } },
+    );
+    if (!claim?.updated) throw new Error("GENEROWANIE_W_TOKU");
 
     try {
       const client = musicGateway(base44, durationSeconds);
