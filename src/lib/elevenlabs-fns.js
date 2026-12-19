@@ -33,6 +33,17 @@ const profileSamples = (profile) => {
   return uris.slice(0, MAX_SAMPLES);
 };
 
+// Tylko pliki z prywatnego katalogu dzwoniącego użytkownika mogą być podpisane
+// i pobrane — samples to pole wypełniane przez klienta, więc nie ufamy im.
+const OWNED_PRIVATE_URI =
+  /^mp\/private\/[A-Za-z0-9_-]{1,64}\/app-users\/([A-Za-z0-9_-]{1,64})\/[A-Za-z0-9._-]{1,200}$/;
+
+const ownedSampleUris = (profile, userId) =>
+  profileSamples(profile).filter((uri) => {
+    const match = OWNED_PRIVATE_URI.exec(String(uri));
+    return !!match && match[1] === userId;
+  });
+
 const downloadSamples = async (service, uris) => {
   const files = [];
   for (const uri of uris) {
@@ -56,7 +67,7 @@ export const cloneVoiceElevenLabs = createServerFn({ method: "POST" })
       return { ok: false, error: "Potwierdź, że masz prawo do sklonowania tego głosu." };
     }
     const profile = await loadOwnedProfile(base44, context.user, data.profileId);
-    const uris = profileSamples(profile);
+    const uris = ownedSampleUris(profile, context.user.id);
     if (!uris.length) {
       return { ok: false, error: "Dodaj co najmniej jedną próbkę głosu, żeby sklonować głos." };
     }

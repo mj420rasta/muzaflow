@@ -17,7 +17,12 @@ const VIDEO_MODEL = "seedance_2_fast";
 // Tylko pliki z prywatnego magazynu aplikacji (UploadPrivateFile) mogą trafić
 // do modelu wideo — żadnych zewnętrznych adresów (ochrona przed SSRF).
 const PRIVATE_FILE_URI =
-  /^mp\/private\/[A-Za-z0-9_-]{1,64}\/app-users\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9._-]{1,200}$/;
+  /^mp\/private\/[A-Za-z0-9_-]{1,64}\/app-users\/([A-Za-z0-9_-]{1,64})\/[A-Za-z0-9._-]{1,200}$/;
+// Plik musi leżeć w prywatnym katalogu dzwoniącego użytkownika.
+const ownedFile = (uri, userId) => {
+  const match = PRIVATE_FILE_URI.exec(String(uri || ""));
+  return !!match && match[1] === userId;
+};
 // Identyfikator zadania wideo trafia do ścieżki URL AI gatewaya — tylko bezpieczne znaki.
 const JOB_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -421,10 +426,12 @@ export const cloneVoice = createServerFn({ method: "POST" })
   .validator(z.object({ samples: z.array(z.string().max(500)).min(1).max(3) }))
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
+    const samples = data.samples.filter((uri) => ownedFile(uri, context.user.id));
+    if (!samples.length) throw new Error("NIEPRAWIDLOWE_PROBKI");
     const result = await service.integrations.Core.InvokeLLM({
       prompt:
         "Jesteś ekspertem od produkcji wokalnej. Posłuchaj załączonych nagrań głosu i opisz po angielsku barwę tego głosu w jednym zwięzłym akapicie (maks. 280 znaków), który posłuży jako opis wokalu w generatorze piosenek. Uwzględnij: płeć i wiek brzmienia, wysokość (niski/średni/wysoki), barwę (ciepła, jasna, chrypliwa, nosowa itp.), tempo i sposób artykulacji oraz akcent, jeśli jest słyszalny. Nie dodawaj wstępu ani cudzysłowów — tylko sam opis po angielsku.",
-      file_urls: data.samples,
+      file_urls: samples,
       response_json_schema: {
         type: "object",
         properties: { signature: { type: "string" } },
