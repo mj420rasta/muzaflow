@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { composeSong, createSong } from "@/lib/studio-fns";
@@ -40,6 +40,7 @@ function SongStudioPage() {
   }));
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
+  const queryClient = useQueryClient();
   const { data: plan } = useMyPlan();
   const maxDuration = plan ? plan.maxDuration : 180;
   const blocked = !!plan && !plan.canCreateSong;
@@ -95,11 +96,13 @@ function SongStudioPage() {
       });
     } catch (err) {
       setPhase("idle");
+      await queryClient.invalidateQueries({ queryKey: ["my-plan"] });
       const limitHit = blocked || String(err?.message || err || "").includes("LIMIT_UTWOROW");
       setError(limitHit ? limitMessage : "Nie udało się napisać tekstu. Spróbuj jeszcze raz.");
       return;
     }
 
+    queryClient.invalidateQueries({ queryKey: ["my-plan"] });
     setPhase("composing");
     try {
       await composeSong({ data: { id: record.id } });
