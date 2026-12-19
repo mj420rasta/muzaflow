@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { loadAccount, planFor } from "@/lib/plan.server";
 import { generateVocalTrack } from "@/lib/elevenlabs.server";
+import { ownsPrivateFile } from "@/lib/file-ownership.server";
 import {
   LYRICS_SCHEMA,
   buildScenePrompt,
@@ -90,12 +91,16 @@ export const createSong = createServerFn({ method: "POST" })
     if (!limits.canCreateSong) throw new Error("LIMIT_UTWOROW");
     const durationSeconds = Math.min(data.durationSeconds, limits.maxDuration);
 
+    // Do modeli AI trafiają tylko prywatne pliki z katalogu wywołującego.
+    const imageUri = ownsPrivateFile(context.user.id, data.imageUri) ? data.imageUri : "";
+    const humUri = ownsPrivateFile(context.user.id, data.humUri) ? data.humUri : "";
+
     // Najpierw piszemy tekst — nieudane generowanie nie zabiera limitu utworów.
     let transcript = "";
-    if (data.humUri) {
-      transcript = await service.integrations.Core.TranscribeAudio({ audio_url: data.humUri }).catch(() => "");
+    if (humUri) {
+      transcript = await service.integrations.Core.TranscribeAudio({ audio_url: humUri }).catch(() => "");
     }
-    const draft = await askForLyrics(service, data, transcript);
+    const draft = await askForLyrics(service, { ...data, imageUri }, transcript);
 
     // Limit rezerwujemy atomowo dopiero przed zapisem gotowego utworu.
     const claimQuery =
@@ -126,8 +131,8 @@ export const createSong = createServerFn({ method: "POST" })
         source_type: data.sourceType,
         brief: data.brief || "",
         own_lyrics: data.ownLyrics || "",
-        source_image_uri: data.imageUri || "",
-        source_audio_uri: data.humUri || "",
+        source_image_uri: imageUri,
+        source_audio_uri: humUri,
         language: data.language,
         genre: data.genre,
         mood: data.mood,
@@ -356,8 +361,9 @@ export const generateScene = createServerFn({ method: "POST" })
       aspect_ratio: project.aspect_ratio || "16:9",
       generate_audio: false,
     };
-    if (data.imageUri) {
-      request.input_references = [{ type: "image_url", image_url: { url: data.imageUri } }];
+    const imageUri = ownsPrivateFile(context.user.id, data.imageUri) ? data.imageUri : "";
+    if (imageUri) {
+      request.input_references = [{ type: "image_url", image_url: { url: imageUri } }];
     }
 
     let job;
@@ -374,7 +380,7 @@ export const generateScene = createServerFn({ method: "POST" })
     nextScenes[index] = {
       ...scenes[index],
       description: data.description,
-      image_uri: data.imageUri || scenes[index].image_uri || "",
+      image_uri: imageUri || scenes[index].image_uri || "",
       prompt: request.prompt,
       job_id: job.id,
       job_owner_id: context.user.id,
@@ -438,10 +444,13 @@ export const cloneVoice = createServerFn({ method: "POST" })
   .validator(z.object({ samples: z.array(z.string().max(500)).min(1).max(3) }))
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
+    // Próbki muszą należeć do wywołującego — inaczej nie wysyłamy ich do modelu.
+    const samples = data.samples.filter((uri) => ownsPrivateFile(context.user.id, uri));
+    if (samples.length !== data.samples.length) throw new Error("NIEUPRAWNIONY_PLIK");
     const result = await service.integrations.Core.InvokeLLM({
       prompt:
         "Jesteś ekspertem od produkcji wokalnej. Posłuchaj załączonych nagrań głosu i opisz po angielsku barwę tego głosu w jednym zwięzłym akapicie (maks. 280 znaków), który posłuży jako opis wokalu w generatorze piosenek. Uwzględnij: płeć i wiek brzmienia, wysokość (niski/średni/wysoki), barwę (ciepła, jasna, chrypliwa, nosowa itp.), tempo i sposób artykulacji oraz akcent, jeśli jest słyszalny. Nie dodawaj wstępu ani cudzysłowów — tylko sam opis po angielsku.",
-      file_urls: data.samples,
+      file_urls: samples,
       response_json_schema: {
         type: "object",
         properties: { signature: { type: "string" } },
