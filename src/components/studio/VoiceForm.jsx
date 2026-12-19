@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Loader2, Plus, X } from "lucide-react";
+import { AudioLines, Loader2, Plus, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { cloneVoice } from "@/lib/studio-fns";
 import AudioCapture from "@/components/studio/AudioCapture";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -11,6 +12,9 @@ const MAX_SAMPLES = 20;
 export default function VoiceForm({ onCreated }) {
   const [form, setForm] = useState({ name: "", gender: "neutralny", tags: "", description: "" });
   const [samples, setSamples] = useState([]);
+  const [signature, setSignature] = useState("");
+  const [cloning, setCloning] = useState(false);
+  const [cloneError, setCloneError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,12 +27,30 @@ export default function VoiceForm({ onCreated }) {
 
   const removeSample = (index) => setSamples((prev) => prev.filter((_, i) => i !== index));
 
+  const clone = async () => {
+    if (!samples.length || cloning) return "";
+    setCloning(true);
+    setCloneError("");
+    try {
+      const result = await cloneVoice({ data: { samples: samples.slice(0, 3) } });
+      setSignature(result.signature);
+      return result.signature;
+    } catch {
+      setCloneError("Nie udało się przeanalizować próbek. Spróbuj ponownie.");
+      return "";
+    } finally {
+      setCloning(false);
+    }
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     if (form.name.trim().length < 2) return;
     setBusy(true);
     setError("");
     try {
+      let finalSignature = signature.trim();
+      if (samples.length && !finalSignature) finalSignature = await clone();
       await base44.entities.VoiceProfile.create({
         name: form.name.trim(),
         kind: samples.length ? "recorded" : "custom",
@@ -41,10 +63,13 @@ export default function VoiceForm({ onCreated }) {
         description: form.description.trim(),
         sample_uri: samples[0] || "",
         samples,
+        voice_signature: finalSignature,
         status: "Draft",
       });
       setForm({ name: "", gender: "neutralny", tags: "", description: "" });
       setSamples([]);
+      setSignature("");
+      setCloneError("");
       onCreated();
     } catch {
       setError("Nie udało się zapisać głosu. Spróbuj ponownie.");
@@ -155,6 +180,39 @@ export default function VoiceForm({ onCreated }) {
             ))}
           </ul>
         ) : null}
+
+        <div className="mt-4 rounded-xl border border-border/70 bg-secondary/30 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm">Klon głosu z próbek</p>
+              <p className="text-xs text-muted-foreground">
+                Analizujemy Twoje nagrania i tworzymy odcisk głosu, którym śpiewa wokal.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={clone}
+              disabled={!samples.length || cloning}
+              className="inline-flex items-center gap-2 rounded-full border border-primary/50 px-4 py-2 text-sm text-primary transition-colors hover:bg-primary/10 disabled:opacity-40"
+            >
+              {cloning ? <Loader2 className="h-4 w-4 animate-spin" /> : <AudioLines className="h-4 w-4" />}
+              Sklonuj głos
+            </button>
+          </div>
+          {signature ? (
+            <label className="mt-3 flex flex-col gap-2">
+              <span className="text-xs text-muted-foreground">Odcisk głosu (możesz poprawić)</span>
+              <textarea
+                value={signature}
+                onChange={(event) => setSignature(event.target.value)}
+                rows={3}
+                maxLength={400}
+                className="w-full resize-none rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary/60"
+              />
+            </label>
+          ) : null}
+          {cloneError ? <p className="mt-2 text-xs text-destructive">{cloneError}</p> : null}
+        </div>
       </div>
 
       <button

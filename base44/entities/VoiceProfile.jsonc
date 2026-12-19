@@ -56,6 +56,10 @@
         "type": "string"
       }
     },
+    "voice_signature": {
+      "type": "string",
+      "description": "Odcisk g\u0142osu wytworzony z analizy pr\u00f3bek nagrania (po angielsku), u\u017cywany w generatorze muzyki"
+    },
     "status": {
       "type": "string",
       "enum": [
