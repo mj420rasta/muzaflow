@@ -1,17 +1,27 @@
 import { useState } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import AudioCapture from "@/components/studio/AudioCapture";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const GENDERS = ["neutralny", "żeński", "męski"];
+const SAMPLES_NEEDED = 10;
+const MAX_SAMPLES = 20;
 
 export default function VoiceForm({ onCreated }) {
-  const [form, setForm] = useState({ name: "", gender: "neutralny", tags: "", description: "", sampleUri: "" });
+  const [form, setForm] = useState({ name: "", gender: "neutralny", tags: "", description: "" });
+  const [samples, setSamples] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
+
+  const addSample = (uri) => {
+    if (!uri) return;
+    setSamples((prev) => (prev.length >= MAX_SAMPLES ? prev : [...prev, uri]));
+  };
+
+  const removeSample = (index) => setSamples((prev) => prev.filter((_, i) => i !== index));
 
   const submit = async (event) => {
     event.preventDefault();
@@ -21,7 +31,7 @@ export default function VoiceForm({ onCreated }) {
     try {
       await base44.entities.VoiceProfile.create({
         name: form.name.trim(),
-        kind: form.sampleUri ? "recorded" : "custom",
+        kind: samples.length ? "recorded" : "custom",
         gender: form.gender,
         tags: form.tags
           .split(",")
@@ -29,9 +39,12 @@ export default function VoiceForm({ onCreated }) {
           .filter(Boolean)
           .slice(0, 8),
         description: form.description.trim(),
-        sample_uri: form.sampleUri || "",
+        sample_uri: samples[0] || "",
+        samples,
+        status: "Draft",
       });
-      setForm({ name: "", gender: "neutralny", tags: "", description: "", sampleUri: "" });
+      setForm({ name: "", gender: "neutralny", tags: "", description: "" });
+      setSamples([]);
       onCreated();
     } catch {
       setError("Nie udało się zapisać głosu. Spróbuj ponownie.");
@@ -46,7 +59,8 @@ export default function VoiceForm({ onCreated }) {
         <h2 className="display-title text-2xl">Stwórz własny głos</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Opisz barwę swojego głosu — na tej podstawie powstanie wokal w Twoich utworach. Możesz też
-          dołączyć próbkę nagrania, żeby zachować ją w profilu.
+          dodać próbki nagrania. Po 24 godzinach od utworzenia sprawdzimy profil: przy co najmniej 10
+          próbkach stanie się gotowy do produkcji.
         </p>
       </div>
 
@@ -103,10 +117,44 @@ export default function VoiceForm({ onCreated }) {
       </label>
 
       <div>
-        <span className="text-sm">Próbka głosu (opcjonalnie)</span>
-        <div className="mt-2">
-          <AudioCapture uri={form.sampleUri} onChange={(uri) => set({ sampleUri: uri })} />
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-sm">Próbki głosu (opcjonalnie)</span>
+          <span className="text-xs text-muted-foreground">
+            {samples.length}/{SAMPLES_NEEDED} próbek
+          </span>
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Nagraj lub wgraj kolejne próbki — dodasz je tyle razy, ile chcesz (do {MAX_SAMPLES}).
+        </p>
+        <div className="mt-2">
+          <AudioCapture
+            uri=""
+            onChange={(uri) => {
+              if (samples.length >= MAX_SAMPLES) return;
+              addSample(uri);
+            }}
+          />
+        </div>
+
+        {samples.length ? (
+          <ul className="mt-3 flex flex-col gap-2">
+            {samples.map((sample, index) => (
+              <li
+                key={`${sample}-${index}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-secondary/50 px-4 py-2.5"
+              >
+                <span className="text-sm text-muted-foreground">Próbka {index + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => removeSample(index)}
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" /> Usuń
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
 
       <button

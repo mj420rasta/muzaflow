@@ -60,8 +60,8 @@ function VoicesPage() {
       <p className="eyebrow">Głosy</p>
       <h1 className="display-title mt-4 text-4xl sm:text-5xl">Czyjś głos w Twoim utworze</h1>
       <p className="mt-3 max-w-xl text-sm text-muted-foreground">
-        Wbudowane głosy są gotowe od razu. Własny głos tworzysz z opisu barwy — a jeśli chcesz, dołącz
-        też próbkę nagrania.
+        Wbudowane głosy są gotowe od razu. Własny głos tworzysz z opisu barwy i próbek nagrania. Po 24
+        godzinach od utworzenia sprawdzimy profil: przy co najmniej 10 próbkach będzie gotowy do produkcji.
       </p>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
@@ -86,7 +86,12 @@ function VoicesPage() {
             <h2 className="text-lg font-semibold">Twoje głosy</h2>
             {profiles.length ? (
               <div className="mt-3 flex flex-col gap-2">
-                {profiles.map((profile) => (
+                {profiles.map((profile) => {
+                  const sampleCount =
+                    (Array.isArray(profile.samples) ? profile.samples.filter(Boolean).length : 0) ||
+                    (profile.sample_uri ? 1 : 0);
+                  const ready = profile.status === "Ready for Production";
+                  return (
                   <article key={profile.id} className="panel flex items-start justify-between gap-4 p-5">
                     <div>
                       <h3 className="inline-flex items-center gap-2 text-base font-semibold">
@@ -102,9 +107,33 @@ function VoicesPage() {
                           {profile.description}
                         </p>
                       ) : null}
-                      <p className="mt-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground/60">
-                        {profile.kind === "recorded" ? "z próbką nagrania" : "z opisu"}
-                      </p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full border border-border/70 px-2.5 py-0.5 text-[11px] text-muted-foreground">
+                          {sampleCount}/10 próbek
+                        </span>
+                        <span
+                          className={
+                            ready
+                              ? "rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300"
+                              : "rounded-full border border-border/70 px-2.5 py-0.5 text-[11px] text-muted-foreground"
+                          }
+                        >
+                          {ready ? "Ready for Production" : "Draft"}
+                        </span>
+                        <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground/60">
+                          {profile.kind === "recorded" ? "z próbkami nagrania" : "z opisu"}
+                        </span>
+                      </div>
+                      {ready ? (
+                        <p className="mt-2 text-xs text-emerald-300">
+                          Możesz używać tego głosu w nowych projektach.
+                        </p>
+                      ) : (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Status sprawdzimy 24 godziny po utworzeniu profilu — przy co najmniej 10 próbkach
+                          stanie się gotowy do produkcji.
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -115,7 +144,8 @@ function VoicesPage() {
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="mt-3 rounded-xl border border-dashed border-border/80 px-5 py-6 text-sm text-muted-foreground">
