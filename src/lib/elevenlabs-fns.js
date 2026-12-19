@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { ownsPrivateFile } from "@/lib/file-ownership.server";
 import {
   ElevenLabsError,
   addElevenLabsVoice,
@@ -27,9 +28,11 @@ const loadOwnedProfile = async (base44, user, profileId) => {
   return profile;
 };
 
-const profileSamples = (profile) => {
-  const uris = (Array.isArray(profile.samples) ? profile.samples : []).filter(Boolean);
-  if (!uris.length && profile.sample_uri) uris.push(profile.sample_uri);
+const profileSamples = (profile, userId) => {
+  const uris = (Array.isArray(profile.samples) ? profile.samples : []).filter((uri) =>
+    ownsPrivateFile(userId, uri),
+  );
+  if (!uris.length && ownsPrivateFile(userId, profile.sample_uri)) uris.push(profile.sample_uri);
   return uris.slice(0, MAX_SAMPLES);
 };
 
@@ -56,7 +59,7 @@ export const cloneVoiceElevenLabs = createServerFn({ method: "POST" })
       return { ok: false, error: "Potwierdź, że masz prawo do sklonowania tego głosu." };
     }
     const profile = await loadOwnedProfile(base44, context.user, data.profileId);
-    const uris = profileSamples(profile);
+    const uris = profileSamples(profile, context.user.id);
     if (!uris.length) {
       return { ok: false, error: "Dodaj co najmniej jedną próbkę głosu, żeby sklonować głos." };
     }
