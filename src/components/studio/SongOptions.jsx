@@ -30,6 +30,7 @@ export const voiceNoteFor = (voiceId, profiles) => {
 };
 
 export default function SongOptions({ form, set, profiles = [], maxDuration = 180 }) {
+  const selectedProfile = profiles.find((item) => item.id === form.voiceId);
   return (
     <section className="panel flex flex-col gap-7 p-6 sm:p-8">
       <div className="flex items-baseline justify-between gap-4">
@@ -180,6 +181,7 @@ export default function SongOptions({ form, set, profiles = [], maxDuration = 18
                     {profiles.map((profile) => (
                       <SelectItem key={profile.id} value={profile.id}>
                         {profile.name}
+                        {profile.elevenlabs_voice_id ? " · ElevenLabs" : ""}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -187,7 +189,9 @@ export default function SongOptions({ form, set, profiles = [], maxDuration = 18
               </SelectContent>
             </Select>
             <span className="text-xs text-muted-foreground">
-              Własne głosy dodasz w zakładce Głosy.
+              {selectedProfile?.elevenlabs_voice_id
+                ? "Ten głos ma klon ElevenLabs — po skomponowaniu utworu wygenerujemy z tekstu osobną ścieżkę wokalną."
+                : "Własne głosy dodasz w zakładce Głosy."}
             </span>
           </div>
         ) : null}
