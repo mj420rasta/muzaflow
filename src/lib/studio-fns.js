@@ -44,6 +44,20 @@ const lyricsPrompt = (data, transcript) => {
   return lines.join("\n");
 };
 
+// Jedna ponowna próba, żeby chwilowy błąd modelu nie przerywał tworzenia utworu.
+const askForLyrics = async (service, data, transcript) => {
+  const request = {
+    prompt: lyricsPrompt(data, transcript),
+    file_urls: data.imageUri ? [data.imageUri] : undefined,
+    response_json_schema: LYRICS_SCHEMA,
+  };
+  try {
+    return await service.integrations.Core.InvokeLLM(request);
+  } catch {
+    return await service.integrations.Core.InvokeLLM(request);
+  }
+};
+
 export const createSong = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
@@ -70,7 +84,14 @@ export const createSong = createServerFn({ method: "POST" })
     if (!limits.canCreateSong) throw new Error("LIMIT_UTWOROW");
     const durationSeconds = Math.min(data.durationSeconds, limits.maxDuration);
 
-    // Limit utworów rezerwujemy atomowo, zanim zlecimy płatne generowanie.
+    // Najpierw piszemy tekst — nieudane generowanie nie zabiera limitu utworów.
+    let transcript = "";
+    if (data.humUri) {
+      transcript = await service.integrations.Core.TranscribeAudio({ audio_url: data.humUri }).catch(() => "");
+    }
+    const draft = await askForLyrics(service, data, transcript);
+
+    // Limit rezerwujemy atomowo dopiero przed zapisem gotowego utworu.
     const claimQuery =
       limits.songLimit === null
         ? { id: account.id }
@@ -82,17 +103,6 @@ export const createSong = createServerFn({ method: "POST" })
     if (!claim?.updated) throw new Error("LIMIT_UTWOROW");
 
     try {
-      let transcript = "";
-      if (data.humUri) {
-        transcript = await service.integrations.Core.TranscribeAudio({ audio_url: data.humUri }).catch(() => "");
-      }
-
-      const draft = await service.integrations.Core.InvokeLLM({
-        prompt: lyricsPrompt(data, transcript),
-        file_urls: data.imageUri ? [data.imageUri] : undefined,
-        response_json_schema: LYRICS_SCHEMA,
-      });
-
       return await base44.entities.SongProject.create({
         title: draft?.title || "Nowy utwór",
         status: "draft",
