@@ -1,0 +1,49 @@
+{
+  "description": "Jednorazowo 19.12.2026 o 15:20 czasu polskiego wysy\u0142a Marcinowi e-mail z przypomnieniem.",
+  "name": "Przypomnienie e-mail",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "przypomnienie_email",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "wyslij_przypomnienie": {
+          "call": "send_email",
+          "with": {
+            "template_name": "Przypomnienie",
+            "to": "mj420.rasta@gmail.com",
+            "description": "Przypomnienie zaplanowane przez u\u017cytkownika w MuzaFlow",
+            "variables": {
+              "first_name": "Marcin"
+            },
+            "category": "transactional"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Wy\u015blij e-mail z przypomnieniem"
+          }
+        }
+      }
+    ]
+  },
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "one_time",
+      "cron_expression": null,
+      "one_time_date": "2026-12-19T14:20:00Z",
+      "timezone": "UTC",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}
