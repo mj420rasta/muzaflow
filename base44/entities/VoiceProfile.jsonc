@@ -48,6 +48,26 @@
     "sample_uri": {
       "type": "string",
       "description": "Prywatna pr\u00f3bka nagrania g\u0142osu"
+    },
+    "samples": {
+      "type": "array",
+      "description": "Lista nagra\u0144 pr\u00f3bek g\u0142osu (audio)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Draft",
+        "Ready for Production"
+      ],
+      "enumColors": [
+        "gray",
+        "green"
+      ],
+      "default": "Draft",
+      "description": "Stan profilu g\u0142osu"
     }
   },
   "required": [

@@ -1,0 +1,157 @@
+{
+  "description": "Po utworzeniu profilu g\u0142osu czeka 24 godziny, sprawdza liczb\u0119 pr\u00f3bek i wysy\u0142a odpowiedni e-mail do u\u017cytkownika, a administratora powiadamia o nowym profilu.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "VoiceProfile"
+    }
+  },
+  "name": "Profil g\u0142osu po 24 h",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "profil_glosu_po_24h",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "odczekaj_24h": {
+          "wait": "PT24H",
+          "then": "przygotuj_profil",
+          "x-base44": {
+            "title": "Odczekaj 24 godziny"
+          }
+        }
+      },
+      {
+        "przygotuj_profil": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/voice-profile-follow-up",
+            "method": "POST",
+            "body": {
+              "profileId": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "wybierz_wiadomosc",
+          "x-base44": {
+            "title": "Policz pr\u00f3bki i sprawd\u017a tw\u00f3rc\u0119",
+            "description": "Status profilu i dane tw\u00f3rcy"
+          }
+        }
+      },
+      {
+        "wybierz_wiadomosc": {
+          "switch": [
+            {
+              "when": "${ .przygotuj_profil.readyForProduction == true }",
+              "then": "wyslij_gotowy",
+              "x-base44": {
+                "title": "10 lub wi\u0119cej pr\u00f3bek"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "wyslij_przypomnienie"
+            }
+          ],
+          "x-base44": {
+            "title": "Wybierz wiadomo\u015b\u0107 do u\u017cytkownika"
+          }
+        }
+      },
+      {
+        "wyslij_gotowy": {
+          "call": "send_email",
+          "with": {
+            "template_name": "ProfilGlosuGotowy",
+            "to": "${ .przygotuj_profil.creatorEmail }",
+            "description": "Informuje u\u017cytkownika, \u017ce profil g\u0142osu jest gotowy do produkcji i mo\u017ce zaczyna\u0107 tworzenie projekt\u00f3w",
+            "variables": {
+              "profile_name": "${ .przygotuj_profil.profileName }",
+              "sample_count": "${ .przygotuj_profil.sampleCount }"
+            },
+            "category": "transactional"
+          },
+          "then": "sprawdz_admina",
+          "x-base44": {
+            "title": "Wy\u015blij e-mail o gotowo\u015bci profilu"
+          }
+        }
+      },
+      {
+        "wyslij_przypomnienie": {
+          "call": "send_email",
+          "with": {
+            "template_name": "PrzypomnienieProfilGlosu",
+            "to": "${ .przygotuj_profil.creatorEmail }",
+            "description": "Przypomina u\u017cytkownikowi o dodaniu brakuj\u0105cych pr\u00f3bek nagrania g\u0142osu",
+            "variables": {
+              "profile_name": "${ .przygotuj_profil.profileName }",
+              "sample_count": "${ .przygotuj_profil.sampleCount }",
+              "missing_count": "${ .przygotuj_profil.missingCount }"
+            },
+            "category": "transactional"
+          },
+          "then": "sprawdz_admina",
+          "x-base44": {
+            "title": "Wy\u015blij przypomnienie o pr\u00f3bkach"
+          }
+        }
+      },
+      {
+        "sprawdz_admina": {
+          "switch": [
+            {
+              "when": "${ .przygotuj_profil.creatorIsAdmin == true }",
+              "then": "powiadom_admina",
+              "x-base44": {
+                "title": "Profil utworzony przez administratora"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "end"
+            }
+          ],
+          "x-base44": {
+            "title": "Sprawd\u017a, czy tw\u00f3rc\u0105 jest administrator"
+          }
+        }
+      },
+      {
+        "powiadom_admina": {
+          "call": "send_email",
+          "with": {
+            "template_name": "NowyProfilGlosuAdmin",
+            "to": "${ .przygotuj_profil.creatorEmail }",
+            "description": "Powiadamia administratora o nowym profilu g\u0142osu i przesy\u0142a jego szczeg\u00f3\u0142y",
+            "variables": {
+              "profile_name": "${ .przygotuj_profil.profileName }",
+              "creator_name": "${ .przygotuj_profil.creatorName }",
+              "creator_email": "${ .przygotuj_profil.creatorEmail }",
+              "creator_role": "${ .przygotuj_profil.creatorRole }",
+              "profile_kind": "${ .przygotuj_profil.profileKind }",
+              "profile_gender": "${ .przygotuj_profil.profileGender }",
+              "profile_tags": "${ .przygotuj_profil.profileTags }",
+              "profile_description": "${ .przygotuj_profil.profileDescription }",
+              "sample_count": "${ .przygotuj_profil.sampleCount }",
+              "profile_status": "${ .przygotuj_profil.profileStatus }",
+              "created_at": "${ .przygotuj_profil.createdAt }"
+            },
+            "category": "transactional"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Powiadom administratora"
+          }
+        }
+      }
+    ]
+  }
+}
