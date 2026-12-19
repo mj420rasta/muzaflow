@@ -89,6 +89,11 @@ function VideoStudioPage() {
                 <div className="p-4">
                   <h3 className="text-sm font-semibold">{template.title}</h3>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{template.description}</p>
+                  <p className="mt-2 text-[11px] text-muted-foreground/70">
+                    {template.tags
+                      .map((tag) => (templateId === template.id && /^\d+:\d+$/.test(tag) ? aspect : tag))
+                      .join(" · ")}
+                  </p>
                 </div>
               </button>
             ))}
@@ -157,7 +162,14 @@ function VideoStudioPage() {
 
             <div className="rounded-xl border border-border/70 bg-secondary/30 p-4 text-xs leading-relaxed text-muted-foreground">
               <p className="text-sm text-foreground">{selected?.title}</p>
-              <p className="mt-1">{selected?.tags.join(" · ")}</p>
+              <p className="mt-1">
+                Format: <span className="text-foreground">{aspect === "9:16" ? "9:16 pionowo" : `${aspect} poziomo`}</span>
+              </p>
+              <p className="mt-1">
+                {selected?.tags
+                  .map((tag) => (/^\d+:\d+$/.test(tag) ? aspect : tag))
+                  .join(" · ")}
+              </p>
               <p className="mt-2">Sceny dodasz w projekcie — każda to 5 sekund obrazu.</p>
             </div>
 
