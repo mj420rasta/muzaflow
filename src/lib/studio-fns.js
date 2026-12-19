@@ -259,12 +259,57 @@ export const updateVideoProject = createServerFn({ method: "POST" })
       scenes: z.array(z.record(z.string(), z.unknown())).max(30).optional(),
     }),
   )
-  .handler(({ data, context }) => {
-    const { id, aspectRatio, audioUrl, ...rest } = data;
+  .handler(async ({ data, context }) => {
+    const base44 = context.getBase44();
+    const { id, aspectRatio, audioUrl, scenes, ...rest } = data;
     const patch = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
     if (aspectRatio !== undefined) patch.aspect_ratio = aspectRatio;
     if (audioUrl !== undefined) patch.audio_url = audioUrl;
-    return context.getBase44().entities.VideoProject.update(id, patch);
+
+    if (scenes !== undefined) {
+      const project = await base44.entities.VideoProject.get(id);
+      const stored = new Map((project.scenes || []).map((scene) => [scene.id, scene]));
+      const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
+      const seen = new Set();
+
+      patch.scenes = scenes
+        .filter((scene) => typeof scene?.id === "string" && scene.id.length > 0 && scene.id.length <= 60)
+        .filter((scene) => {
+          if (seen.has(scene.id)) return false;
+          seen.add(scene.id);
+          return true;
+        })
+        .map((scene) => {
+          const existing = stored.get(scene.id);
+          const kind = existing ? existing.kind : scene.kind === "upload" ? "upload" : "ai";
+          if (existing) {
+            // Pola zarządzane przez serwer (job_id, status, video_url, prompt, error) zostają nietknięte.
+            return {
+              ...existing,
+              description: text(scene.description, 700),
+              image_uri: kind === "upload" ? existing.image_uri || "" : text(scene.image_uri, 500),
+            };
+          }
+          if (kind === "upload") {
+            return {
+              id: scene.id,
+              kind: "upload",
+              description: text(scene.description, 300),
+              video_uri: text(scene.video_uri, 500),
+              status: "ready",
+            };
+          }
+          return {
+            id: scene.id,
+            kind: "ai",
+            description: text(scene.description, 700),
+            image_uri: text(scene.image_uri, 500),
+            status: "draft",
+          };
+        });
+    }
+
+    return base44.entities.VideoProject.update(id, patch);
   });
 
 export const generateScene = createServerFn({ method: "POST" })
@@ -327,6 +372,7 @@ export const generateScene = createServerFn({ method: "POST" })
       image_uri: data.imageUri || scenes[index].image_uri || "",
       prompt: request.prompt,
       job_id: job.id,
+      job_owner_id: context.user.id,
       status: "queued",
       error: "",
       video_url: "",
@@ -347,6 +393,10 @@ export const checkScene = createServerFn({ method: "POST" })
 
     const scene = scenes[index];
     if (!scene.job_id || scene.status === "ready" || scene.status === "failed") return project;
+    // Odpytujemy tylko zadania zlecone przez tego użytkownika w płatnej generacji.
+    if (scene.job_owner_id !== context.user.id) {
+      throw new Error("Scene job not owned by user");
+    }
 
     const job = await videoGateway(base44).retrieve(scene.job_id);
     const nextScenes = [...scenes];
