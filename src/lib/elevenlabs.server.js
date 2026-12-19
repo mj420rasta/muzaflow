@@ -12,7 +12,7 @@ export class ElevenLabsError extends Error {
 }
 
 const apiKey = () => {
-  const key = secrets.get("ELEVENLABS_API_KEY");
+  const key = secrets.get("10ff3e9fbc9403829105d7de6ee203ca4396f8837f3635cf84e582617de1ae58");
   if (!key) {
     throw new ElevenLabsError(
       "Integracja ElevenLabs nie jest jeszcze skonfigurowana — dodaj klucz API ElevenLabs w sekretach aplikacji.",
