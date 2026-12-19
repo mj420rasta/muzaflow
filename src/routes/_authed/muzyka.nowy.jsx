@@ -63,8 +63,15 @@ function SongStudioPage() {
           ? !form.imageUri
           : !form.humUri;
 
+  const limitMessage =
+    "Wykorzystałeś darmowy utwór — darmowe konto pozwala na jeden. Wybierz plan w cenniku, żeby tworzyć kolejne.";
+
   const submit = async () => {
-    if (missing || phase !== "idle" || blocked) return;
+    if (missing || phase !== "idle") return;
+    if (blocked) {
+      setError(limitMessage);
+      return;
+    }
     setError("");
     setPhase("writing");
 
@@ -86,13 +93,10 @@ function SongStudioPage() {
           voiceNote: form.instrumental ? undefined : voiceNoteFor(form.voiceId, profiles),
         },
       });
-    } catch {
+    } catch (err) {
       setPhase("idle");
-      setError(
-        blocked
-          ? "Darmowe konto pozwala na jeden utwór. Wybierz plan w cenniku, żeby tworzyć dalej."
-          : "Nie udało się napisać tekstu. Spróbuj jeszcze raz.",
-      );
+      const limitHit = blocked || String(err?.message || err || "").includes("LIMIT_UTWOROW");
+      setError(limitHit ? limitMessage : "Nie udało się napisać tekstu. Spróbuj jeszcze raz.");
       return;
     }
 
@@ -153,7 +157,7 @@ function SongStudioPage() {
             <button
               type="button"
               onClick={submit}
-              disabled={missing || phase !== "idle" || blocked}
+              disabled={missing || phase !== "idle"}
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               {phase === "idle" ? <Sparkles className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
@@ -169,7 +173,14 @@ function SongStudioPage() {
                 Utwór trafi do projektów. Możesz go wtedy wydać albo zrobić do niego teledysk.
               </p>
             )}
-            {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+            {error ? (
+              <p className="mt-2 text-xs text-destructive">
+                {error}{" "}
+                <Link to="/cennik" className="font-semibold text-primary underline underline-offset-2">
+                  Zobacz plany
+                </Link>
+              </p>
+            ) : null}
           </div>
         </div>
 
