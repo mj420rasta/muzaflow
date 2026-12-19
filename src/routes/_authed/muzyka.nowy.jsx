@@ -94,6 +94,10 @@ function SongStudioPage() {
           durationSeconds: Math.min(form.durationSeconds, maxDuration),
           instrumental: form.instrumental,
           voiceNote: form.instrumental ? undefined : voiceNoteFor(form.voiceId, profiles),
+          voiceProfileId:
+            !form.instrumental && profiles.some((item) => item.id === form.voiceId && item.elevenlabs_voice_id)
+              ? form.voiceId
+              : undefined,
         },
       });
     } catch (err) {

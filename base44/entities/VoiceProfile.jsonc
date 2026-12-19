@@ -72,6 +72,36 @@
       ],
       "default": "Draft",
       "description": "Stan profilu g\u0142osu"
+    },
+    "elevenlabs_voice_id": {
+      "type": "string",
+      "description": "Identyfikator sklonowanego g\u0142osu w ElevenLabs"
+    },
+    "elevenlabs_status": {
+      "type": "string",
+      "enum": [
+        "none",
+        "cloning",
+        "ready",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red"
+      ],
+      "default": "none",
+      "description": "Stan klonowania g\u0142osu w ElevenLabs"
+    },
+    "elevenlabs_error": {
+      "type": "string",
+      "description": "Komunikat ostatniego b\u0142\u0119du klonowania w ElevenLabs"
+    },
+    "elevenlabs_consent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Potwierdzenie prawa i zgody na sklonowanie tego g\u0142osu"
     }
   },
   "required": [
