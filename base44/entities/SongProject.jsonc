@@ -4,7 +4,8 @@
   "properties": {
     "title": {
       "type": "string",
-      "description": "Tytu\u0142 utworu"
+      "maxLength": 120,
+      "description": "Tytuł utworu"
     },
     "status": {
       "type": "string",
@@ -23,7 +24,7 @@
         "red"
       ],
       "default": "draft",
-      "description": "Etap tworzenia utworu"
+      "description": "Stan generowania muzyki i tekstu utworu"
     },
     "source_type": {
       "type": "string",
@@ -43,70 +44,100 @@
     },
     "brief": {
       "type": "string",
-      "description": "Opis pomys\u0142u podany przez u\u017cytkownika"
+      "maxLength": 2000,
+      "description": "Opis pomysłu podany przez użytkownika"
     },
     "own_lyrics": {
       "type": "string",
-      "description": "Tekst dostarczony przez u\u017cytkownika"
+      "maxLength": 6000,
+      "description": "Tekst dostarczony przez użytkownika"
     },
     "source_image_uri": {
       "type": "string",
-      "description": "Prywatny plik zdj\u0119cia inspiruj\u0105cego utw\u00f3r"
+      "maxLength": 500,
+      "description": "Prywatny plik zdjęcia inspirującego utwór"
     },
     "source_audio_uri": {
       "type": "string",
-      "description": "Prywatny plik nucenia lub nagrania"
+      "maxLength": 500,
+      "description": "Prywatny plik nucenia lub nagrania źródłowego"
     },
     "language": {
       "type": "string",
+      "enum": [
+        "pl",
+        "en",
+        "es",
+        "de",
+        "fr",
+        "it",
+        "pt",
+        "uk",
+        "tr",
+        "ja",
+        "ko",
+        "hi",
+        "ar"
+      ],
       "default": "pl",
-      "description": "Kod j\u0119zyka tekstu i wokalu"
+      "description": "Kod języka tekstu i wokalu"
     },
     "genre": {
       "type": "string",
+      "maxLength": 60,
       "description": "Gatunek muzyczny"
     },
     "mood": {
       "type": "string",
-      "description": "Nastr\u00f3j utworu"
+      "maxLength": 60,
+      "description": "Nastrój utworu"
     },
     "duration_seconds": {
       "type": "number",
+      "minimum": 15,
+      "maximum": 900,
       "default": 60,
-      "description": "D\u0142ugo\u015b\u0107 utworu w sekundach"
+      "description": "Długość utworu w sekundach (15–900)"
     },
     "instrumental": {
       "type": "boolean",
       "default": false,
-      "description": "Czy utw\u00f3r ma by\u0107 bez wokalu"
+      "description": "Czy utwór ma być bez wokalu"
     },
     "lyrics": {
       "type": "string",
+      "maxLength": 6000,
       "description": "Finalny tekst z tagami sekcji"
     },
     "style": {
       "type": "string",
-      "description": "Opis brzmienia u\u017cyty w generatorze muzyki"
+      "maxLength": 200,
+      "description": "Zwięzły opis brzmienia użyty w generatorze muzyki"
     },
     "custom_prompt": {
       "type": "string",
-      "description": "W\u0142asny prompt brzmienia podany przez u\u017cytkownika"
+      "maxLength": 600,
+      "description": "Własny prompt brzmienia podany przez użytkownika"
     },
     "audio_url": {
       "type": "string",
-      "description": "Adres gotowego pliku audio"
+      "maxLength": 500,
+      "description": "Publiczny adres gotowego pliku audio"
     },
     "voice_profile_id": {
       "type": "string",
-      "description": "Identyfikator profilu g\u0142osu"
+      "maxLength": 100,
+      "description": "Identyfikator profilu głosu wykorzystanego do utworzenia ścieżki wokalnej"
     },
     "voice_note": {
       "type": "string",
-      "description": "Opis barwy wokalu u\u017cyty w promptcie"
+      "maxLength": 400,
+      "description": "Opis barwy wokalu użyty w promptcie"
     },
     "vocal_uri": {
       "type": "string",
-      "description": "Prywatny plik \u015bcie\u017cki wokalnej wygenerowanej przez ElevenLabs"
+      "maxLength": 500,
+      "description": "Prywatny plik ścieżki wokalnej wygenerowanej przez ElevenLabs"
     },
     "vocal_status": {
       "type": "string",
@@ -123,23 +154,32 @@
         "red"
       ],
       "default": "idle",
-      "description": "Stan generowania wokalu w ElevenLabs"
+      "description": "Stan osobnej ścieżki wokalnej w ElevenLabs"
     },
     "vocal_error": {
       "type": "string",
-      "description": "Komunikat ostatniego b\u0142\u0119du generowania wokalu"
+      "maxLength": 300,
+      "description": "Komunikat ostatniego błędu generowania ścieżki wokalnej"
     },
     "vocal_voice_profile_id": {
       "type": "string",
-      "description": "Profil g\u0142osu u\u017cyty do wokalu ElevenLabs"
+      "maxLength": 100,
+      "description": "Profil głosu faktycznie użyty do wygenerowania ścieżki wokalnej"
     },
     "error_message": {
       "type": "string",
-      "description": "Komunikat ostatniego b\u0142\u0119du generowania"
+      "maxLength": 300,
+      "description": "Komunikat ostatniego błędu generowania muzyki"
     }
   },
   "required": [
-    "title"
+    "title",
+    "source_type",
+    "language",
+    "genre",
+    "mood",
+    "duration_seconds",
+    "instrumental"
   ],
   "rls": {
     "read": {
