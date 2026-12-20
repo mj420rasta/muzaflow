@@ -17,6 +17,16 @@ base44 link    # one-time per clone
 base44 dev     # local backend + app together
 ```
 
+## ElevenLabs configuration
+
+Set the ElevenLabs API key as a server-only Base44 secret:
+
+```bash
+base44 secrets set ELEVENLABS_API_KEY
+```
+
+The key is read only in `src/lib/elevenlabs.server.js` and sent to ElevenLabs in the `xi-api-key` header. Never add an ElevenLabs key to `VITE_*` variables or client-side code.
+
 ## Build and publish
 
 ```bash
@@ -24,7 +34,7 @@ npm run build         # -> dist/client (assets) + dist/server (the Worker)
 base44 deploy         # or publish from the Base44 builder
 ```
 
-There is no `index.html`: the HTML document is rendered on the server from `src/routes/__root.jsx`. The build runs through the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/), so dev and build both execute server code in `workerd`.
+There is no `index.html`: the HTML document is rendered on the server from `src/routes/__root.jsx`. The build runs through the [Cloudflare Vite plugin](https://github.com/cloudflare/vite-plugin), so dev and build execute server code in `workerd`.
 
 ## How the pieces fit
 

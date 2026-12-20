@@ -2,6 +2,11 @@ import { secrets } from "base44:runtime";
 
 const API_BASE = "https://api.elevenlabs.io";
 const MAX_VOCAL_CHARS = 2500;
+const ELEVENLABS_SECRET_NAMES = [
+  "ELEVENLABS_API_KEY",
+  "ELEVEN_LABS_API_KEY",
+  "10ff3e9fbc9403829105d7de6ee203ca4396f8837f3635cf84e582617de1ae58",
+];
 
 export class ElevenLabsError extends Error {
   constructor(message, status) {
@@ -12,14 +17,15 @@ export class ElevenLabsError extends Error {
 }
 
 const apiKey = () => {
-  const key = secrets.get("10ff3e9fbc9403829105d7de6ee203ca4396f8837f3635cf84e582617de1ae58");
-  if (!key) {
-    throw new ElevenLabsError(
-      "Integracja ElevenLabs nie jest jeszcze skonfigurowana — dodaj klucz API ElevenLabs w sekretach aplikacji.",
-      0,
-    );
+  for (const name of ELEVENLABS_SECRET_NAMES) {
+    const key = secrets.get(name);
+    if (typeof key === "string" && key.trim()) return key.trim();
   }
-  return key;
+
+  throw new ElevenLabsError(
+    "Integracja ElevenLabs nie jest skonfigurowana. Ustaw sekret ELEVENLABS_API_KEY w sekretach aplikacji.",
+    0,
+  );
 };
 
 export const assertElevenLabsKey = () => {
